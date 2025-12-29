@@ -1,9 +1,9 @@
 import { Sidebar } from "@/components/Sidebar";
 import { BottomNav } from "@/components/BottomNav";
-import { useItems } from "@/hooks/use-items";
+import { useItems, useCreateItem } from "@/hooks/use-items";
 import { useCreateSale } from "@/hooks/use-sales";
 import { useState } from "react";
-import { Search, ShoppingCart, CreditCard, Banknote, Plus, Minus, X, Check } from "lucide-react";
+import { Search, ShoppingCart, CreditCard, Banknote, Plus, Minus, X, Check, Zap, Package, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
@@ -16,11 +16,28 @@ interface CartItem {
   vatRate: number;
 }
 
+interface QuickItemForm {
+  name: string;
+  type: "product" | "service";
+  price: string;
+  vatRate: string;
+  stockQty: string;
+}
+
+const defaultQuickItem: QuickItemForm = {
+  name: "",
+  type: "product",
+  price: "",
+  vatRate: "0.15",
+  stockQty: "1",
+};
+
 export default function POSPage() {
   const { user } = useAuth();
   const merchantId = 1;
   const { data: items, isLoading } = useItems(merchantId);
   const { mutate: createSale, isPending } = useCreateSale();
+  const { mutate: createItem, isPending: isCreatingItem } = useCreateItem();
   const { toast } = useToast();
   
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -29,6 +46,9 @@ export default function POSPage() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showMobileCart, setShowMobileCart] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "chapa">("cash");
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
+  const [quickItem, setQuickItem] = useState<QuickItemForm>(defaultQuickItem);
+  const [addToCartAfterCreate, setAddToCartAfterCreate] = useState(true);
 
   const categories = ["all", "drinks", "food", "services"];
 
@@ -103,6 +123,33 @@ export default function POSPage() {
     });
   };
 
+  const handleQuickCreate = () => {
+    if (!quickItem.name.trim() || !quickItem.price) {
+      toast({ title: "Error", description: "Name and price are required", variant: "destructive" });
+      return;
+    }
+
+    createItem({
+      merchantId,
+      name: quickItem.name.trim(),
+      type: quickItem.type,
+      price: quickItem.price,
+      vatRate: quickItem.vatRate,
+      stockEnabled: quickItem.type === "product",
+      stockQty: quickItem.type === "product" ? parseInt(quickItem.stockQty) || 1 : 0,
+      isActive: true,
+    }, {
+      onSuccess: (newItem: any) => {
+        if (addToCartAfterCreate) {
+          addToCart(newItem);
+        }
+        setQuickItem(defaultQuickItem);
+        setShowQuickAdd(false);
+        toast({ title: "Item Created", description: `${newItem.name} added to inventory` });
+      }
+    });
+  };
+
   const CartContent = () => (
     <>
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
@@ -170,10 +217,20 @@ export default function POSPage() {
       <div className="flex-1 md:ml-64 flex flex-col pb-16 md:pb-0">
         {/* Header */}
         <header className="px-4 md:px-8 py-4 md:py-6 border-b border-border bg-background/80 backdrop-blur-md z-10 sticky top-0">
-          <div className="flex justify-between items-center mb-4">
+          <div className="flex justify-between items-center gap-2 mb-4">
             <h1 className="text-xl md:text-2xl font-display font-bold">New Sale</h1>
-            <div className="hidden md:block text-sm text-muted-foreground">
-              {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowQuickAdd(true)}
+                data-testid="button-quick-add"
+                className="flex items-center gap-1.5 px-3 py-2 bg-primary/10 text-primary hover:bg-primary/20 rounded-xl text-sm font-medium transition-all active:scale-95"
+              >
+                <Zap className="w-4 h-4" />
+                <span className="hidden sm:inline">Quick Add</span>
+              </button>
+              <div className="hidden md:block text-sm text-muted-foreground">
+                {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+              </div>
             </div>
           </div>
 
@@ -352,6 +409,142 @@ export default function POSPage() {
                 <>
                   <Check className="w-5 h-5" />
                   Confirm Payment
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Add Modal */}
+      {showQuickAdd && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end md:items-center justify-center animate-fade-in" onClick={() => setShowQuickAdd(false)}>
+          <div 
+            className="bg-card w-full md:max-w-md rounded-t-3xl md:rounded-3xl p-6 md:p-8 shadow-2xl border-t md:border border-border animate-slide-up md:animate-enter"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl md:text-2xl font-bold font-display flex items-center gap-2">
+                <Zap className="w-5 h-5 text-primary" />
+                Quick Add Item
+              </h2>
+              <button onClick={() => setShowQuickAdd(false)} className="p-2 hover:bg-secondary rounded-full">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Type Selection */}
+            <div className="grid grid-cols-2 gap-3 mb-5">
+              <button
+                type="button"
+                onClick={() => setQuickItem({...quickItem, type: "product"})}
+                data-testid="button-type-product"
+                className={cn(
+                  "p-3 rounded-xl border-2 flex items-center justify-center gap-2 transition-all",
+                  quickItem.type === "product" 
+                    ? "border-primary bg-primary/5 text-primary" 
+                    : "border-border hover:border-primary/50"
+                )}
+              >
+                <Package className="w-5 h-5" />
+                <span className="font-medium">Product</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setQuickItem({...quickItem, type: "service"})}
+                data-testid="button-type-service"
+                className={cn(
+                  "p-3 rounded-xl border-2 flex items-center justify-center gap-2 transition-all",
+                  quickItem.type === "service" 
+                    ? "border-primary bg-primary/5 text-primary" 
+                    : "border-border hover:border-primary/50"
+                )}
+              >
+                <Wrench className="w-5 h-5" />
+                <span className="font-medium">Service</span>
+              </button>
+            </div>
+
+            {/* Name */}
+            <div className="mb-4">
+              <label className="block text-sm font-medium mb-1.5">Name</label>
+              <input
+                type="text"
+                placeholder="e.g. Espresso Coffee"
+                value={quickItem.name}
+                onChange={(e) => setQuickItem({...quickItem, name: e.target.value})}
+                data-testid="input-quick-name"
+                className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+            </div>
+
+            {/* Price and VAT */}
+            <div className="grid grid-cols-2 gap-3 mb-4">
+              <div>
+                <label className="block text-sm font-medium mb-1.5">Price (ETB)</label>
+                <input
+                  type="number"
+                  placeholder="0.00"
+                  value={quickItem.price}
+                  onChange={(e) => setQuickItem({...quickItem, price: e.target.value})}
+                  data-testid="input-quick-price"
+                  className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1.5">VAT Rate</label>
+                <select
+                  value={quickItem.vatRate}
+                  onChange={(e) => setQuickItem({...quickItem, vatRate: e.target.value})}
+                  data-testid="select-quick-vat"
+                  className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20"
+                >
+                  <option value="0.15">15% (Standard)</option>
+                  <option value="0.10">10%</option>
+                  <option value="0.05">5%</option>
+                  <option value="0">0% (Exempt)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Stock (only for products) */}
+            {quickItem.type === "product" && (
+              <div className="mb-5">
+                <label className="block text-sm font-medium mb-1.5">Initial Stock</label>
+                <input
+                  type="number"
+                  placeholder="1"
+                  value={quickItem.stockQty}
+                  onChange={(e) => setQuickItem({...quickItem, stockQty: e.target.value})}
+                  data-testid="input-quick-stock"
+                  className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+              </div>
+            )}
+
+            {/* Add to cart toggle */}
+            <label className="flex items-center gap-3 mb-6 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={addToCartAfterCreate}
+                onChange={(e) => setAddToCartAfterCreate(e.target.checked)}
+                className="w-5 h-5 rounded border-border text-primary focus:ring-primary/20"
+              />
+              <span className="text-sm">Add to cart immediately</span>
+            </label>
+
+            <button
+              onClick={handleQuickCreate}
+              disabled={isCreatingItem || !quickItem.name.trim() || !quickItem.price}
+              data-testid="button-create-item"
+              className="w-full py-4 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/25 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isCreatingItem ? (
+                <>Creating...</>
+              ) : (
+                <>
+                  <Plus className="w-5 h-5" />
+                  Create & {addToCartAfterCreate ? "Add to Cart" : "Save"}
                 </>
               )}
             </button>
