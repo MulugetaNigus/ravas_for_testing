@@ -49,6 +49,8 @@ export default function POSPage() {
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [quickItem, setQuickItem] = useState<QuickItemForm>(defaultQuickItem);
   const [addToCartAfterCreate, setAddToCartAfterCreate] = useState(true);
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerTin, setCustomerTin] = useState("");
 
   const categories = ["all", "drinks", "food", "services"];
 
@@ -103,6 +105,8 @@ export default function POSPage() {
       merchantId: 1,
       cashierId: user?.id || "unknown",
       paymentMethod,
+      customerPhone: customerPhone || undefined,
+      customerTin: customerTin || undefined,
       lines: cart.map(item => ({
         itemId: item.itemId,
         description: item.name,
@@ -125,9 +129,11 @@ export default function POSPage() {
         // Cash payment - show success immediately
         toast({
           title: "Payment Successful",
-          description: `Receipt #${data.receiptNo} generated.`,
+          description: `Receipt #${data.receiptNo} generated.${customerPhone ? " SMS receipt sent." : ""}`,
         });
         setCart([]);
+        setCustomerPhone("");
+        setCustomerTin("");
         setShowPaymentModal(false);
         setShowMobileCart(false);
       }
@@ -367,10 +373,36 @@ export default function POSPage() {
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end md:items-center justify-center animate-fade-in">
           <div className="bg-card w-full md:max-w-md rounded-t-3xl md:rounded-3xl p-6 md:p-8 shadow-2xl border-t md:border border-border animate-slide-up md:animate-enter">
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl md:text-2xl font-bold font-display">Select Payment</h2>
+              <h2 className="text-xl md:text-2xl font-bold font-display">Customer & Payment</h2>
               <button onClick={() => setShowPaymentModal(false)} className="p-2 hover:bg-secondary rounded-full">
                 <X className="w-5 h-5" />
               </button>
+            </div>
+
+            {/* Customer Info */}
+            <div className="space-y-3 mb-6">
+              <div>
+                <label className="block text-sm font-medium mb-1.5">Phone Number (for SMS receipt)</label>
+                <input
+                  type="tel"
+                  placeholder="+251912345678"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  data-testid="input-customer-phone"
+                  className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1.5">TIN (optional)</label>
+                <input
+                  type="text"
+                  placeholder="Customer Tax ID"
+                  value={customerTin}
+                  onChange={(e) => setCustomerTin(e.target.value)}
+                  data-testid="input-customer-tin"
+                  className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4 mb-6 md:mb-8">
