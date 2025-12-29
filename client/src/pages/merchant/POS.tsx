@@ -111,7 +111,18 @@ export default function POSPage() {
         vatRate: item.vatRate
       }))
     }, {
-      onSuccess: (data) => {
+      onSuccess: (data: any) => {
+        // If Chapa payment, redirect to checkout page
+        if (data.paymentUrl) {
+          toast({
+            title: "Redirecting to Chapa",
+            description: "Opening payment page...",
+          });
+          window.location.href = data.paymentUrl;
+          return;
+        }
+        
+        // Cash payment - show success immediately
         toast({
           title: "Payment Successful",
           description: `Receipt #${data.receiptNo} generated.`,

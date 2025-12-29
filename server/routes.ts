@@ -160,7 +160,7 @@ export async function registerRoutes(
           
           const chapaResponse = await chapa.initializePayment({
             amount: Number(result.sale.total),
-            email: input.customerEmail || `customer-${Date.now()}@ravas.local`,
+            email: input.customerEmail || `customer${Date.now()}@gmail.com`,
             firstName: input.customerName?.split(" ")[0] || "Customer",
             lastName: input.customerName?.split(" ")[1] || "User",
             txRef,
