@@ -319,7 +319,7 @@ export default function GovUsersPage() {
                   <SelectValue placeholder="Select merchant" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">None</SelectItem>
+                  <SelectItem value="none">None</SelectItem>
                   {merchants?.map((merchant: any) => (
                     <SelectItem key={merchant.id} value={merchant.id.toString()}>
                       {merchant.businessName}
