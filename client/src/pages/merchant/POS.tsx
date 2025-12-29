@@ -94,10 +94,8 @@ export default function POSPage() {
     if (cart.length === 0) return;
     if (paymentMethod === "chapa") {
       toast({ title: "Processing Chapa Payment", description: "Redirecting to payment gateway..." });
-      setTimeout(() => processSale(), 2000);
-    } else {
-      processSale();
     }
+    processSale();
   };
 
   const processSale = () => {
