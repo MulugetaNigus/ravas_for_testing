@@ -1,9 +1,10 @@
 import { Sidebar } from "@/components/Sidebar";
+import { BottomNav } from "@/components/BottomNav";
 import { useMerchants, useCreateMerchant } from "@/hooks/use-merchants";
 import { useState } from "react";
 import { Plus, Search, MoreHorizontal, Building2, Phone, Mail } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"; // Assuming UI components exist or using raw HTML for simplicity if not generated
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { z } from "zod";
 import { api } from "@shared/routes";
 
@@ -33,10 +34,10 @@ export default function GovMerchantsPage() {
   };
 
   return (
-    <div className="flex h-screen bg-background">
+    <div className="flex min-h-screen bg-background">
       <Sidebar role="gov" />
       
-      <main className="flex-1 ml-64 p-8 overflow-y-auto">
+      <main className="flex-1 md:ml-64 p-4 md:p-8 pb-20 md:pb-8 overflow-y-auto">
         <header className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-3xl font-display font-bold text-foreground">Merchant Registry</h1>
@@ -195,6 +196,8 @@ export default function GovMerchantsPage() {
           </div>
         </div>
       )}
+      
+      <BottomNav role="gov" />
     </div>
   );
 }

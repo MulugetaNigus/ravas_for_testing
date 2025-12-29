@@ -39,7 +39,7 @@ export function Sidebar({ role }: SidebarProps) {
   const links = role === "gov" ? govLinks : merchantLinks;
 
   return (
-    <div className="h-screen w-64 bg-card border-r border-border flex flex-col fixed left-0 top-0 z-20 shadow-xl">
+    <div className="hidden md:flex h-screen w-64 bg-card border-r border-border flex-col fixed left-0 top-0 z-20 shadow-xl">
       <div className="p-6 flex items-center gap-3 border-b border-border/50">
         <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-primary-foreground font-bold text-xl">
           {role === "gov" ? "G" : "M"}

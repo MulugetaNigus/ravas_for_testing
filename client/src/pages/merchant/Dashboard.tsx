@@ -1,4 +1,5 @@
 import { Sidebar } from "@/components/Sidebar";
+import { BottomNav } from "@/components/BottomNav";
 import { StatCard } from "@/components/StatCard";
 import { useAuth } from "@/hooks/use-auth";
 import { DollarSign, ShoppingBag, CreditCard, TrendingUp } from "lucide-react";
@@ -25,10 +26,10 @@ export default function MerchantDashboard() {
   const totalRevenue = sales?.reduce((acc: number, curr: any) => acc + Number(curr.total), 0) || 0;
   
   return (
-    <div className="flex h-screen bg-background">
+    <div className="flex min-h-screen bg-background">
       <Sidebar role="merchant" />
       
-      <main className="flex-1 ml-64 p-8 overflow-y-auto">
+      <main className="flex-1 md:ml-64 p-4 md:p-8 pb-20 md:pb-8 overflow-y-auto">
         <header className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-3xl font-display font-bold text-foreground">Dashboard</h1>
@@ -140,6 +141,8 @@ export default function MerchantDashboard() {
           </div>
         </div>
       </main>
+      
+      <BottomNav role="merchant" />
     </div>
   );
 }
