@@ -58,6 +58,21 @@ export async function registerRoutes(
     res.json(merchant);
   });
 
+  app.put(api.merchants.update.path, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const updates = api.merchants.update.input.parse(req.body);
+      const merchant = await storage.updateMerchant(id, updates);
+      res.json(merchant);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        res.status(400).json({ message: err.errors[0].message });
+      } else {
+        res.status(500).json({ message: "Internal Server Error" });
+      }
+    }
+  });
+
   // === Categories ===
   app.get(api.categories.list.path, async (req, res) => {
     const merchantId = Number(req.query.merchantId);

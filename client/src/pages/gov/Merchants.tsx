@@ -1,20 +1,29 @@
 import { Sidebar } from "@/components/Sidebar";
 import { BottomNav } from "@/components/BottomNav";
-import { useMerchants, useCreateMerchant } from "@/hooks/use-merchants";
+import { useMerchants, useCreateMerchant, useUpdateMerchant } from "@/hooks/use-merchants";
 import { useState } from "react";
-import { Plus, Search, MoreHorizontal, Building2, Phone, Mail } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { z } from "zod";
+import { Plus, Search, Pencil, Building2, Phone } from "lucide-react";
 import { api } from "@shared/routes";
 
-// Quick mock of UI components if needed since I can't guarantee shadcn existence in this context
-// But instructions said use shadcn/ui components. Assuming base ones are there or I use HTML structure.
+type Merchant = {
+  id: number;
+  businessName: string;
+  tin: string;
+  phone: string;
+  email?: string | null;
+  address?: string | null;
+  city?: string | null;
+  region?: string | null;
+  status?: string | null;
+  vatRate?: string | null;
+};
 
 export default function GovMerchantsPage() {
   const { data: merchants, isLoading } = useMerchants();
-  const { mutate: createMerchant, isPending } = useCreateMerchant();
+  const { mutate: createMerchant, isPending: isCreating } = useCreateMerchant();
+  const { mutate: updateMerchant, isPending: isUpdating } = useUpdateMerchant();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingMerchant, setEditingMerchant] = useState<Merchant | null>(null);
   const [formData, setFormData] = useState({
     businessName: "",
     tin: "",
@@ -25,12 +34,43 @@ export default function GovMerchantsPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    createMerchant(formData, {
-      onSuccess: () => {
-        setIsModalOpen(false);
-        setFormData({ businessName: "", tin: "", phone: "", email: "", address: "" });
-      }
+    if (editingMerchant) {
+      updateMerchant({ id: editingMerchant.id, data: formData }, {
+        onSuccess: () => {
+          closeModal();
+        }
+      });
+    } else {
+      createMerchant(formData, {
+        onSuccess: () => {
+          closeModal();
+        }
+      });
+    }
+  };
+
+  const openEditModal = (merchant: Merchant) => {
+    setEditingMerchant(merchant);
+    setFormData({
+      businessName: merchant.businessName,
+      tin: merchant.tin,
+      phone: merchant.phone,
+      email: merchant.email || "",
+      address: merchant.address || "",
     });
+    setIsModalOpen(true);
+  };
+
+  const openCreateModal = () => {
+    setEditingMerchant(null);
+    setFormData({ businessName: "", tin: "", phone: "", email: "", address: "" });
+    setIsModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setEditingMerchant(null);
+    setFormData({ businessName: "", tin: "", phone: "", email: "", address: "" });
   };
 
   return (
@@ -44,8 +84,9 @@ export default function GovMerchantsPage() {
             <p className="text-muted-foreground">Manage authorized businesses and tax compliance.</p>
           </div>
           <button 
-            onClick={() => setIsModalOpen(true)}
+            onClick={openCreateModal}
             className="flex items-center gap-2 bg-primary text-primary-foreground px-6 py-3 rounded-xl font-semibold shadow-lg shadow-primary/25 hover:bg-primary/90 transition-all"
+            data-testid="button-new-merchant"
           >
             <Plus className="w-5 h-5" />
             New Merchant
@@ -111,8 +152,12 @@ export default function GovMerchantsPage() {
                     {Number(merchant.vatRate) * 100}%
                   </td>
                   <td className="px-6 py-4 text-right">
-                    <button className="text-muted-foreground hover:text-primary p-2 hover:bg-secondary rounded-lg transition-colors">
-                      <MoreHorizontal className="w-5 h-5" />
+                    <button 
+                      onClick={() => openEditModal(merchant as Merchant)}
+                      className="text-muted-foreground hover:text-primary p-2 hover:bg-secondary rounded-lg transition-colors"
+                      data-testid={`button-edit-merchant-${merchant.id}`}
+                    >
+                      <Pencil className="w-4 h-4" />
                     </button>
                   </td>
                 </tr>
@@ -122,11 +167,13 @@ export default function GovMerchantsPage() {
         </div>
       </main>
 
-      {/* Create Merchant Modal */}
+      {/* Create/Edit Merchant Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm animate-fade-in">
           <div className="bg-card w-full max-w-lg rounded-2xl p-8 shadow-2xl animate-enter">
-            <h2 className="text-2xl font-bold font-display mb-6">Register New Business</h2>
+            <h2 className="text-2xl font-bold font-display mb-6">
+              {editingMerchant ? "Edit Business" : "Register New Business"}
+            </h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium mb-1">Business Name</label>
@@ -135,6 +182,7 @@ export default function GovMerchantsPage() {
                   className="w-full px-4 py-2 rounded-xl border border-border bg-background focus:ring-2 focus:ring-primary/20 outline-none"
                   value={formData.businessName}
                   onChange={e => setFormData({...formData, businessName: e.target.value})}
+                  data-testid="input-businessName"
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -145,6 +193,7 @@ export default function GovMerchantsPage() {
                     className="w-full px-4 py-2 rounded-xl border border-border bg-background focus:ring-2 focus:ring-primary/20 outline-none"
                     value={formData.tin}
                     onChange={e => setFormData({...formData, tin: e.target.value})}
+                    data-testid="input-tin"
                   />
                 </div>
                 <div>
@@ -154,6 +203,7 @@ export default function GovMerchantsPage() {
                     className="w-full px-4 py-2 rounded-xl border border-border bg-background focus:ring-2 focus:ring-primary/20 outline-none"
                     value={formData.phone}
                     onChange={e => setFormData({...formData, phone: e.target.value})}
+                    data-testid="input-phone"
                   />
                 </div>
               </div>
@@ -164,6 +214,7 @@ export default function GovMerchantsPage() {
                   className="w-full px-4 py-2 rounded-xl border border-border bg-background focus:ring-2 focus:ring-primary/20 outline-none"
                   value={formData.email}
                   onChange={e => setFormData({...formData, email: e.target.value})}
+                  data-testid="input-email"
                 />
               </div>
               <div>
@@ -173,23 +224,28 @@ export default function GovMerchantsPage() {
                   rows={3}
                   value={formData.address}
                   onChange={e => setFormData({...formData, address: e.target.value})}
+                  data-testid="input-address"
                 />
               </div>
 
               <div className="flex justify-end gap-3 mt-8">
                 <button 
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={closeModal}
                   className="px-6 py-2 rounded-xl text-sm font-medium hover:bg-secondary"
+                  data-testid="button-cancel"
                 >
                   Cancel
                 </button>
                 <button 
                   type="submit"
-                  disabled={isPending}
+                  disabled={isCreating || isUpdating}
                   className="px-6 py-2 rounded-xl text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg shadow-primary/20"
+                  data-testid="button-submit"
                 >
-                  {isPending ? "Registering..." : "Register Merchant"}
+                  {isCreating || isUpdating 
+                    ? (editingMerchant ? "Saving..." : "Registering...") 
+                    : (editingMerchant ? "Save Changes" : "Register Merchant")}
                 </button>
               </div>
             </form>

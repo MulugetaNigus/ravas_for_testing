@@ -40,6 +40,16 @@ export const api = {
         404: errorSchemas.notFound,
       },
     },
+    update: {
+      method: 'PUT' as const,
+      path: '/api/merchants/:id',
+      input: insertMerchantSchema.partial(),
+      responses: {
+        200: insertMerchantSchema.extend({ id: z.number() }),
+        404: errorSchemas.notFound,
+        400: errorSchemas.validation,
+      },
+    },
   },
   categories: {
     list: {

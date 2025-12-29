@@ -63,3 +63,40 @@ export function useCreateMerchant() {
     },
   });
 }
+
+export function useUpdateMerchant() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<z.infer<typeof api.merchants.create.input>> }) => {
+      const url = buildUrl(api.merchants.update.path, { id });
+      const res = await fetch(url, {
+        method: api.merchants.update.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "include",
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || "Failed to update merchant");
+      }
+      return api.merchants.update.responses[200].parse(await res.json());
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.merchants.list.path] });
+      toast({
+        title: "Success",
+        description: "Merchant updated successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+}
