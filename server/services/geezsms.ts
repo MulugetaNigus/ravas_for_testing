@@ -1,4 +1,4 @@
-const GEEZSMS_BASE_URL = "https://api.geezsms.com/api/v1";
+const GEEZSMS_BASE_URL = "https://api.geezsms.com/api/v1/sms";
 
 interface SendSMSParams {
   phone: string;
@@ -35,26 +35,24 @@ function formatPhoneNumber(phone: string): string {
 export async function sendSMS(params: SendSMSParams): Promise<SendSMSResponse> {
   const formattedPhone = formatPhoneNumber(params.phone);
   
-  // GeezSMS sender_id - can be set via environment variable
-  // Set GEEZSMS_SENDER_ID to your registered sender ID from GeezSMS dashboard
-  const senderId = process.env.GEEZSMS_SENDER_ID;
+  // GeezSMS shortcode_id - can be set via environment variable
+  const shortcodeId = process.env.GEEZSMS_SENDER_ID;
   
   const payload: any = {
+    token: getApiKey(),
     phone: formattedPhone,
     msg: params.message,
   };
   
-  // Only include sender_id if it's a valid numeric ID
-  // GeezSMS requires sender_id to be an integer (the numeric ID from dashboard, not the name)
-  if (senderId) {
-    const numericId = parseInt(senderId);
+  // Only include shortcode_id if configured
+  if (shortcodeId) {
+    const numericId = parseInt(shortcodeId);
     if (!isNaN(numericId)) {
-      payload.sender_id = numericId;
+      payload.shortcode_id = numericId;
     }
-    // If sender_id is not numeric (like "TINA"), we skip it and use the default sender
   }
   
-  console.log("GeezSMS request:", JSON.stringify(payload));
+  console.log("GeezSMS request:", JSON.stringify({ ...payload, token: "[REDACTED]" }));
   
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000); // 10 second timeout
@@ -64,7 +62,6 @@ export async function sendSMS(params: SendSMSParams): Promise<SendSMSResponse> {
     response = await fetch(`${GEEZSMS_BASE_URL}/send`, {
       method: "POST",
       headers: {
-        "X-GeezSMS-Key": getApiKey(),
         "Content-Type": "application/json",
       },
       body: JSON.stringify(payload),
