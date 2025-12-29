@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { insertMerchantSchema, insertItemSchema, insertSaleSchema } from './schema';
+import { insertMerchantSchema, insertItemSchema, insertSaleSchema, insertCategorySchema } from './schema';
 
 export const errorSchemas = {
   validation: z.object({
@@ -41,10 +41,36 @@ export const api = {
       },
     },
   },
+  categories: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/categories',
+      responses: {
+        200: z.array(insertCategorySchema.extend({ id: z.number() })),
+      },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/categories',
+      input: insertCategorySchema,
+      responses: {
+        201: insertCategorySchema.extend({ id: z.number() }),
+        400: errorSchemas.validation,
+      },
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/categories/:id',
+      responses: {
+        200: z.object({ success: z.boolean() }),
+        404: errorSchemas.notFound,
+      },
+    },
+  },
   items: {
     list: {
       method: 'GET' as const,
-      path: '/api/items', // Query param ?merchantId=...
+      path: '/api/items',
       responses: {
         200: z.array(insertItemSchema.extend({ id: z.number() })),
       },
@@ -56,6 +82,23 @@ export const api = {
       responses: {
         201: insertItemSchema.extend({ id: z.number() }),
         400: errorSchemas.validation,
+      },
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/items/:id',
+      input: insertItemSchema.partial(),
+      responses: {
+        200: insertItemSchema.extend({ id: z.number() }),
+        404: errorSchemas.notFound,
+      },
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/items/:id',
+      responses: {
+        200: z.object({ success: z.boolean() }),
+        404: errorSchemas.notFound,
       },
     },
   },

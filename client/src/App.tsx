@@ -11,6 +11,7 @@ import AuthPage from "@/pages/Auth";
 // Merchant Pages
 import MerchantDashboard from "@/pages/merchant/Dashboard";
 import POSPage from "@/pages/merchant/POS";
+import InventoryPage from "@/pages/merchant/Inventory";
 
 // Gov Pages
 import GovMerchantsPage from "@/pages/gov/Merchants";
@@ -50,7 +51,7 @@ function Router() {
         <ProtectedRoute component={POSPage} role="merchant" />
       </Route>
       <Route path="/merchant/items">
-        <ProtectedRoute component={POSPage} role="merchant" /> {/* Reusing POS layout logic for item demo */}
+        <ProtectedRoute component={InventoryPage} role="merchant" />
       </Route>
       <Route path="/merchant/sales">
         <ProtectedRoute component={MerchantDashboard} role="merchant" /> {/* Reusing Dash for demo */}

@@ -1,7 +1,8 @@
 import { db } from "./db";
 import {
-  users, merchants, items, sales, saleLines, payments, receiptDocuments, auditLogs,
+  users, merchants, items, sales, saleLines, payments, receiptDocuments, auditLogs, categories,
   type Merchant, type InsertMerchant,
+  type Category, type InsertCategory,
   type Item, type InsertItem,
   type Sale, type InsertSale,
   type SaleLine, type InsertSaleLine,
@@ -17,9 +18,16 @@ export interface IStorage {
   createMerchant(merchant: InsertMerchant): Promise<Merchant>;
   updateMerchant(id: number, updates: Partial<InsertMerchant>): Promise<Merchant>;
 
+  // Categories
+  getCategories(merchantId: number): Promise<Category[]>;
+  createCategory(category: InsertCategory): Promise<Category>;
+  deleteCategory(id: number): Promise<void>;
+
   // Items
   getItems(merchantId: number): Promise<Item[]>;
   createItem(item: InsertItem): Promise<Item>;
+  updateItem(id: number, updates: Partial<InsertItem>): Promise<Item>;
+  deleteItem(id: number): Promise<void>;
 
   // Sales
   createSale(data: CreateSaleRequest): Promise<{ sale: Sale; lines: SaleLine[]; payment: Payment }>;
@@ -57,6 +65,28 @@ export class DatabaseStorage implements IStorage {
   async createItem(item: InsertItem): Promise<Item> {
     const [newItem] = await db.insert(items).values(item).returning();
     return newItem;
+  }
+
+  async updateItem(id: number, updates: Partial<InsertItem>): Promise<Item> {
+    const [updated] = await db.update(items).set(updates).where(eq(items.id, id)).returning();
+    return updated;
+  }
+
+  async deleteItem(id: number): Promise<void> {
+    await db.delete(items).where(eq(items.id, id));
+  }
+
+  async getCategories(merchantId: number): Promise<Category[]> {
+    return await db.select().from(categories).where(eq(categories.merchantId, merchantId)).orderBy(categories.name);
+  }
+
+  async createCategory(category: InsertCategory): Promise<Category> {
+    const [newCategory] = await db.insert(categories).values(category).returning();
+    return newCategory;
+  }
+
+  async deleteCategory(id: number): Promise<void> {
+    await db.delete(categories).where(eq(categories.id, id));
   }
 
   async createSale(data: CreateSaleRequest): Promise<{ sale: Sale; lines: SaleLine[]; payment: Payment }> {

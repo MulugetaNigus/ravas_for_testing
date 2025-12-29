@@ -39,6 +39,33 @@ export async function registerRoutes(
     res.json(merchant);
   });
 
+  // === Categories ===
+  app.get(api.categories.list.path, async (req, res) => {
+    const merchantId = Number(req.query.merchantId);
+    if (!merchantId) return res.status(400).json({ message: "merchantId required" });
+    const cats = await storage.getCategories(merchantId);
+    res.json(cats);
+  });
+
+  app.post(api.categories.create.path, async (req, res) => {
+    try {
+      const input = api.categories.create.input.parse(req.body);
+      const category = await storage.createCategory(input);
+      res.status(201).json(category);
+    } catch (err) {
+      res.status(400).json({ message: "Invalid input" });
+    }
+  });
+
+  app.delete(api.categories.delete.path, async (req, res) => {
+    try {
+      await storage.deleteCategory(Number(req.params.id));
+      res.json({ success: true });
+    } catch (err) {
+      res.status(404).json({ message: "Category not found" });
+    }
+  });
+
   // === Items ===
   app.get(api.items.list.path, async (req, res) => {
     const merchantId = Number(req.query.merchantId);
@@ -54,6 +81,25 @@ export async function registerRoutes(
       res.status(201).json(item);
     } catch (err) {
       res.status(400).json({ message: "Invalid input" });
+    }
+  });
+
+  app.patch(api.items.update.path, async (req, res) => {
+    try {
+      const input = api.items.update.input.parse(req.body);
+      const item = await storage.updateItem(Number(req.params.id), input);
+      res.json(item);
+    } catch (err) {
+      res.status(404).json({ message: "Item not found" });
+    }
+  });
+
+  app.delete(api.items.delete.path, async (req, res) => {
+    try {
+      await storage.deleteItem(Number(req.params.id));
+      res.json({ success: true });
+    } catch (err) {
+      res.status(404).json({ message: "Item not found" });
     }
   });
 

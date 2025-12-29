@@ -25,9 +25,18 @@ export const merchants = pgTable("merchants", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const categories = pgTable("categories", {
+  id: serial("id").primaryKey(),
+  merchantId: integer("merchant_id").notNull(),
+  name: text("name").notNull(),
+  color: text("color").default("#617be7"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const items = pgTable("items", {
   id: serial("id").primaryKey(),
   merchantId: integer("merchant_id").notNull(),
+  categoryId: integer("category_id"),
   type: text("type").default("product"), // product, service
   name: text("name").notNull(),
   sku: text("sku"),
@@ -132,6 +141,7 @@ export const saleLinesRelations = relations(saleLines, ({ one }) => ({
 
 // === ZOD SCHEMAS ===
 export const insertMerchantSchema = createInsertSchema(merchants).omit({ id: true, approvedAt: true, createdAt: true });
+export const insertCategorySchema = createInsertSchema(categories).omit({ id: true, createdAt: true });
 export const insertItemSchema = createInsertSchema(items).omit({ id: true });
 export const insertSaleSchema = createInsertSchema(sales).omit({ id: true, createdAt: true });
 export const insertSaleLineSchema = createInsertSchema(saleLines).omit({ id: true });
@@ -140,6 +150,9 @@ export const insertPaymentSchema = createInsertSchema(payments).omit({ id: true,
 // === TYPES ===
 export type Merchant = typeof merchants.$inferSelect;
 export type InsertMerchant = z.infer<typeof insertMerchantSchema>;
+
+export type Category = typeof categories.$inferSelect;
+export type InsertCategory = z.infer<typeof insertCategorySchema>;
 
 export type Item = typeof items.$inferSelect;
 export type InsertItem = z.infer<typeof insertItemSchema>;
