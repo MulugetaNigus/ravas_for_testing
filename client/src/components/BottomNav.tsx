@@ -8,7 +8,7 @@ import {
   Settings,
   Store,
   TrendingUp,
-  ShieldCheck
+  Users
 } from "lucide-react";
 
 interface BottomNavProps {
@@ -29,8 +29,8 @@ export function BottomNav({ role }: BottomNavProps) {
   const govLinks = [
     { href: "/gov/dashboard", label: "Home", icon: LayoutDashboard },
     { href: "/gov/merchants", label: "Merchants", icon: Store },
+    { href: "/gov/users", label: "Users", icon: Users },
     { href: "/gov/reports", label: "Reports", icon: TrendingUp },
-    { href: "/gov/audit", label: "Audit", icon: ShieldCheck },
   ];
 
   const links = role === "gov" ? govLinks : merchantLinks;

@@ -15,6 +15,7 @@ import InventoryPage from "@/pages/merchant/Inventory";
 
 // Gov Pages
 import GovMerchantsPage from "@/pages/gov/Merchants";
+import GovUsersPage from "@/pages/gov/Users";
 
 // Public Pages
 import VerifyPage from "@/pages/public/Verify";
@@ -30,8 +31,16 @@ function ProtectedRoute({ component: Component, role }: { component: any, role?:
     return null;
   }
   
-  // Real app would check user.role here
-  // For now we allow access if logged in
+  if (role === "gov" && user.role !== "gov_admin") {
+    window.location.href = "/merchant/dashboard";
+    return null;
+  }
+  
+  if (role === "merchant" && user.role === "gov_admin") {
+    window.location.href = "/gov/dashboard";
+    return null;
+  }
+  
   return <Component />;
 }
 
@@ -66,6 +75,9 @@ function Router() {
       </Route>
       <Route path="/gov/merchants">
         <ProtectedRoute component={GovMerchantsPage} role="gov" />
+      </Route>
+      <Route path="/gov/users">
+        <ProtectedRoute component={GovUsersPage} role="gov" />
       </Route>
       <Route path="/gov/reports">
         <ProtectedRoute component={GovMerchantsPage} role="gov" />

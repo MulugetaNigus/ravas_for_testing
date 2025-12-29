@@ -9,7 +9,8 @@ import {
   Settings, 
   LogOut,
   ShieldCheck,
-  TrendingUp
+  TrendingUp,
+  Users
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -24,6 +25,7 @@ export function Sidebar({ role }: SidebarProps) {
   const govLinks = [
     { href: "/gov/dashboard", label: "Overview", icon: LayoutDashboard },
     { href: "/gov/merchants", label: "Merchants", icon: Store },
+    { href: "/gov/users", label: "Users", icon: Users },
     { href: "/gov/reports", label: "Reports & VAT", icon: TrendingUp },
     { href: "/gov/audit", label: "Audit Logs", icon: ShieldCheck },
   ];
