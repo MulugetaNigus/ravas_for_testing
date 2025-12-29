@@ -385,7 +385,7 @@ export default function POSPage() {
                 <label className="block text-sm font-medium mb-1.5">Phone Number (for SMS receipt)</label>
                 <input
                   type="tel"
-                  placeholder="+251912345678"
+                  placeholder="0912345678 or +251912345678"
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   data-testid="input-customer-phone"

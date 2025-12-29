@@ -59,7 +59,7 @@ export async function sendSMS(params: SendSMSParams): Promise<SendSMSResponse> {
   const response = await fetch(`${GEEZSMS_BASE_URL}/send`, {
     method: "POST",
     headers: {
-      "Authorization": `Bearer ${getApiKey()}`,
+      "X-GeezSMS-Key": getApiKey(),
       "Content-Type": "application/json",
     },
     body: JSON.stringify(payload),
