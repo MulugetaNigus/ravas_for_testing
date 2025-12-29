@@ -88,8 +88,12 @@ export function registerAuthRoutes(app: Express): void {
 
       const user = await getUserByEmail(email.toLowerCase());
       
+      if (!user) {
+        return res.status(401).json({ message: "Invalid email or password" });
+      }
+      
       const isValidPassword = await bcrypt.compare(password, user.password);
-      if (!user || !isValidPassword) {
+      if (!isValidPassword) {
         return res.status(401).json({ message: "Invalid email or password" });
       }
 
