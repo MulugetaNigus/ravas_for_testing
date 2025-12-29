@@ -54,36 +54,44 @@ function getSecretKey(): string {
 }
 
 export async function initializePayment(params: ChapaInitializeParams): Promise<ChapaInitializeResponse> {
-  const response = await fetch(`${CHAPA_BASE_URL}/transaction/initialize`, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${getSecretKey()}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      amount: String(params.amount),
-      currency: "ETB",
-      email: params.email,
-      first_name: params.firstName,
-      last_name: params.lastName,
-      tx_ref: params.txRef,
-      callback_url: params.callbackUrl,
-      return_url: params.returnUrl,
-      phone_number: params.phoneNumber,
-      customization: params.customization || {
-        title: "RAVAS Payment",
-        description: "VAT E-Receipt System Payment",
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+  
+  try {
+    const response = await fetch(`${CHAPA_BASE_URL}/transaction/initialize`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${getSecretKey()}`,
+        "Content-Type": "application/json",
       },
-    }),
-  });
+      body: JSON.stringify({
+        amount: String(params.amount),
+        currency: "ETB",
+        email: params.email,
+        first_name: params.firstName,
+        last_name: params.lastName,
+        tx_ref: params.txRef,
+        callback_url: params.callbackUrl,
+        return_url: params.returnUrl,
+        phone_number: params.phoneNumber,
+        customization: params.customization || {
+          title: "RAVAS Payment",
+          description: "VAT E-Receipt System Payment",
+        },
+      }),
+      signal: controller.signal,
+    });
 
-  if (!response.ok) {
-    const error = await response.text();
-    console.error("Chapa initialize error:", error);
-    throw new Error("Failed to initialize Chapa payment");
+    if (!response.ok) {
+      const error = await response.text();
+      console.error("Chapa initialize error:", error);
+      throw new Error("Failed to initialize Chapa payment");
+    }
+
+    return response.json();
+  } finally {
+    clearTimeout(timeout);
   }
-
-  return response.json();
 }
 
 export async function verifyPayment(txRef: string): Promise<ChapaVerifyResponse> {

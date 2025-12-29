@@ -56,14 +56,23 @@ export async function sendSMS(params: SendSMSParams): Promise<SendSMSResponse> {
   
   console.log("GeezSMS request:", JSON.stringify(payload));
   
-  const response = await fetch(`${GEEZSMS_BASE_URL}/send`, {
-    method: "POST",
-    headers: {
-      "X-GeezSMS-Key": getApiKey(),
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+  
+  let response;
+  try {
+    response = await fetch(`${GEEZSMS_BASE_URL}/send`, {
+      method: "POST",
+      headers: {
+        "X-GeezSMS-Key": getApiKey(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
 
   const responseText = await response.text();
   console.log("GeezSMS response:", responseText);
