@@ -35,26 +35,40 @@ function formatPhoneNumber(phone: string): string {
 export async function sendSMS(params: SendSMSParams): Promise<SendSMSResponse> {
   const formattedPhone = formatPhoneNumber(params.phone);
   
+  // GeezSMS requires a numeric sender_id from your account
+  // Configure GEEZSMS_SENDER_ID in environment variables with your registered sender ID
+  const senderId = process.env.GEEZSMS_SENDER_ID ? parseInt(process.env.GEEZSMS_SENDER_ID) : undefined;
+  
+  const payload: any = {
+    phone: formattedPhone,
+    msg: params.message,
+  };
+  
+  if (senderId) {
+    payload.sender_id = senderId;
+  }
+  
   const response = await fetch(`${GEEZSMS_BASE_URL}/send`, {
     method: "POST",
     headers: {
       "Authorization": `Bearer ${getApiKey()}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      phone: formattedPhone,
-      msg: params.message,
-      sender_id: params.senderId || "RAVAS",
-    }),
+    body: JSON.stringify(payload),
   });
 
+  const responseText = await response.text();
+  
   if (!response.ok) {
-    const error = await response.text();
-    console.error("GeezSMS send error:", error);
+    console.error("GeezSMS send error:", responseText);
     throw new Error("Failed to send SMS");
   }
-
-  return response.json();
+  
+  try {
+    return JSON.parse(responseText);
+  } catch {
+    return { status: "success", message: responseText };
+  }
 }
 
 export async function sendReceiptNotification(
