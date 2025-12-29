@@ -38,9 +38,16 @@ async function getCredentials() {
 
 export async function getTwilioClient() {
   const { accountSid, apiKey, apiKeySecret } = await getCredentials();
-  return twilio(apiKey, apiKeySecret, {
-    accountSid: accountSid
+  console.log("Twilio credentials:", { 
+    accountSid: accountSid?.substring(0, 5) + "...", 
+    apiKey: apiKey?.substring(0, 5) + "...",
+    hasSecret: !!apiKeySecret
   });
+  
+  // When using API Key authentication, pass apiKey as username, apiKeySecret as password
+  // and accountSid in the options
+  const client = twilio(apiKey, apiKeySecret, { accountSid });
+  return client;
 }
 
 export async function getTwilioFromPhoneNumber() {
