@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
-import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
+import { setupAuth, registerAuthRoutes, seedGovAdmin } from "./auth";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -12,6 +12,9 @@ export async function registerRoutes(
   // Setup Auth first
   await setupAuth(app);
   registerAuthRoutes(app);
+  
+  // Seed government admin
+  await seedGovAdmin();
 
   // === Merchants ===
   app.get(api.merchants.list.path, async (req, res) => {

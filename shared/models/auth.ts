@@ -14,10 +14,11 @@ export const sessions = pgTable(
   (table) => [index("IDX_session_expire").on(table.expire)]
 );
 
-// User storage table (Mandatory for Replit Auth + App fields)
+// User storage table
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  email: varchar("email").unique(),
+  email: varchar("email").unique().notNull(),
+  password: varchar("password").notNull(),
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
@@ -26,9 +27,8 @@ export const users = pgTable("users", {
   
   // App specific fields
   phone: varchar("phone"),
-  merchantId: integer("merchant_id"), // FK to merchants table (defined in schema.ts, but we can't circular import easily. keeping loose or defining here?)
-  // We'll define relations in schema.ts
-  role: text("role").default("merchant_cashier").notNull(), // super_admin, gov_admin, merchant_owner, merchant_cashier
+  merchantId: integer("merchant_id"),
+  role: text("role").default("merchant_cashier").notNull(), // gov_admin, merchant_owner, merchant_cashier
   status: text("status").default("active").notNull(),
 });
 
