@@ -1,4 +1,4 @@
-const GEEZSMS_BASE_URL = "https://api.geezsms.com/api/v1/sms";
+const GEEZSMS_SEND_URL = "https://api.geezsms.com/api/v1/send";
 
 interface SendSMSParams {
   phone: string;
@@ -59,7 +59,7 @@ export async function sendSMS(params: SendSMSParams): Promise<SendSMSResponse> {
   
   let response;
   try {
-    response = await fetch(`${GEEZSMS_BASE_URL}/send`, {
+    response = await fetch(GEEZSMS_SEND_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
