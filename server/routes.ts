@@ -5,7 +5,7 @@ import { api } from "@shared/routes";
 import { z } from "zod";
 import { setupAuth, registerAuthRoutes, seedGovAdmin } from "./auth";
 import * as chapa from "./services/chapa";
-import * as geezsms from "./services/geezsms";
+import * as twilioSms from "./services/twilio";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -29,17 +29,16 @@ export async function registerRoutes(
       const input = api.merchants.create.input.parse(req.body);
       const merchant = await storage.createMerchant(input);
       
-      // Send welcome SMS to merchant
+      // Send welcome SMS to merchant via Twilio
       if (merchant.phone) {
-        try {
-          await geezsms.sendSMS({
-            phone: merchant.phone,
-            message: `Welcome to RAVAS! Your business "${merchant.businessName}" has been registered. TIN: ${merchant.tin}. You can now start using our VAT tax collection system.`
-          });
+        twilioSms.sendSMS(
+          merchant.phone,
+          `Welcome to RAVAS! Your business "${merchant.businessName}" has been registered. TIN: ${merchant.tin}. You can now start using our VAT tax collection system.`
+        ).then(() => {
           console.log(`Welcome SMS sent to merchant ${merchant.businessName}`);
-        } catch (smsErr) {
+        }).catch((smsErr) => {
           console.error("Failed to send welcome SMS:", smsErr);
-        }
+        });
       }
       
       res.status(201).json(merchant);
@@ -184,16 +183,11 @@ export async function registerRoutes(
         }
       }
 
-      // Only send SMS immediately for cash payments (already confirmed)
-      console.log("SMS check:", { 
-        paymentMethod: input.paymentMethod, 
-        customerPhone: input.customerPhone, 
-        hasApiKey: !!process.env.GEEZSMS_API_KEY 
-      });
-      if (input.paymentMethod === "cash" && input.customerPhone && process.env.GEEZSMS_API_KEY) {
-        console.log("Sending SMS receipt for cash payment...");
+      // Send SMS immediately for cash payments (already confirmed) via Twilio
+      if (input.paymentMethod === "cash" && input.customerPhone) {
+        console.log("Sending SMS receipt for cash payment via Twilio...");
         const merchant = await storage.getMerchant(input.merchantId);
-        geezsms.sendReceiptNotification(
+        twilioSms.sendReceiptNotification(
           input.customerPhone,
           result.sale.receiptNo,
           Number(result.sale.total),
@@ -232,12 +226,12 @@ export async function registerRoutes(
             // Update sale status to paid
             await storage.updateSaleStatus(payment.saleId, "paid");
             
-            // Send SMS notification after payment confirmed
+            // Send SMS notification after payment confirmed via Twilio
             const confirmedSale = await storage.getSaleById(payment.saleId);
             
-            if (confirmedSale?.customerPhone && process.env.GEEZSMS_API_KEY) {
+            if (confirmedSale?.customerPhone) {
               const merchant = await storage.getMerchant(confirmedSale.merchantId);
-              geezsms.sendReceiptNotification(
+              twilioSms.sendReceiptNotification(
                 confirmedSale.customerPhone,
                 confirmedSale.receiptNo,
                 Number(confirmedSale.total),
