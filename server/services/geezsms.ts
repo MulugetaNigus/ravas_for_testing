@@ -35,18 +35,23 @@ function formatPhoneNumber(phone: string): string {
 export async function sendSMS(params: SendSMSParams): Promise<SendSMSResponse> {
   const formattedPhone = formatPhoneNumber(params.phone);
   
-  // GeezSMS requires a numeric sender_id from your account
-  // Configure GEEZSMS_SENDER_ID in environment variables with your registered sender ID
-  const senderId = process.env.GEEZSMS_SENDER_ID ? parseInt(process.env.GEEZSMS_SENDER_ID) : undefined;
+  // GeezSMS sender_id - can be set via environment variable
+  // Set GEEZSMS_SENDER_ID to your registered sender ID from GeezSMS dashboard
+  const senderId = process.env.GEEZSMS_SENDER_ID;
   
   const payload: any = {
     phone: formattedPhone,
     msg: params.message,
   };
   
+  // Only include sender_id if configured
   if (senderId) {
-    payload.sender_id = senderId;
+    // Try as integer first (some API versions require this)
+    const numericId = parseInt(senderId);
+    payload.sender_id = isNaN(numericId) ? senderId : numericId;
   }
+  
+  console.log("GeezSMS request:", JSON.stringify(payload));
   
   const response = await fetch(`${GEEZSMS_BASE_URL}/send`, {
     method: "POST",
@@ -58,15 +63,21 @@ export async function sendSMS(params: SendSMSParams): Promise<SendSMSResponse> {
   });
 
   const responseText = await response.text();
+  console.log("GeezSMS response:", responseText);
   
-  if (!response.ok) {
-    console.error("GeezSMS send error:", responseText);
-    throw new Error("Failed to send SMS");
-  }
-  
+  // Check for API errors in the response body (GeezSMS may return 200 with error)
   try {
-    return JSON.parse(responseText);
-  } catch {
+    const jsonResponse = JSON.parse(responseText);
+    if (jsonResponse.error === true || jsonResponse.status === "error") {
+      console.error("GeezSMS API error:", jsonResponse);
+      throw new Error(jsonResponse.msg || jsonResponse.message || "Failed to send SMS");
+    }
+    return jsonResponse;
+  } catch (parseError) {
+    if (!response.ok) {
+      console.error("GeezSMS send error:", responseText);
+      throw new Error("Failed to send SMS");
+    }
     return { status: "success", message: responseText };
   }
 }
