@@ -185,7 +185,13 @@ export async function registerRoutes(
       }
 
       // Only send SMS immediately for cash payments (already confirmed)
+      console.log("SMS check:", { 
+        paymentMethod: input.paymentMethod, 
+        customerPhone: input.customerPhone, 
+        hasApiKey: !!process.env.GEEZSMS_API_KEY 
+      });
       if (input.paymentMethod === "cash" && input.customerPhone && process.env.GEEZSMS_API_KEY) {
+        console.log("Sending SMS receipt for cash payment...");
         const merchant = await storage.getMerchant(input.merchantId);
         geezsms.sendReceiptNotification(
           input.customerPhone,
