@@ -24,12 +24,12 @@ export function useCreateItem() {
 
   return useMutation({
     mutationFn: async (data: z.infer<typeof api.items.create.input>) => {
-      // Coerce numeric strings to numbers if Zod expects numbers
+      // Drizzle-zod expects strings for numeric columns
       const payload = {
         ...data,
-        price: Number(data.price),
-        stockQty: Number(data.stockQty || 0),
-        vatRate: Number(data.vatRate || 0.15),
+        price: String(data.price),
+        stockQty: data.stockQty ?? 0,
+        vatRate: String(data.vatRate ?? "0.15"),
       };
 
       const res = await fetch(api.items.create.path, {
