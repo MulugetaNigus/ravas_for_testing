@@ -17,7 +17,9 @@ interface CartItem {
 
 export default function POSPage() {
   const { user } = useAuth();
-  const { data: items, isLoading } = useItems();
+  // For demo: use merchant 1. In real app, get merchantId from user's association
+  const merchantId = 1;
+  const { data: items, isLoading } = useItems(merchantId);
   const { mutate: createSale, isPending } = useCreateSale();
   const { toast } = useToast();
   

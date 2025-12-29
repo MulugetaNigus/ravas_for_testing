@@ -7,12 +7,14 @@ export function useItems(merchantId?: number) {
   return useQuery({
     queryKey: [api.items.list.path, merchantId],
     queryFn: async () => {
-      // In a real app, pass merchantId as query param if needed
-      // For now assuming backend filters based on auth or returns all for gov
-      const res = await fetch(api.items.list.path, { credentials: "include" });
+      const url = merchantId 
+        ? `${api.items.list.path}?merchantId=${merchantId}` 
+        : api.items.list.path;
+      const res = await fetch(url, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch items");
       return api.items.list.responses[200].parse(await res.json());
     },
+    enabled: !!merchantId,
   });
 }
 
