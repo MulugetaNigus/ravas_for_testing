@@ -1,4 +1,4 @@
-const GEEZSMS_SEND_URL = "https://api.geezsms.com/api/v1/send";
+const GEEZSMS_SEND_URL = "https://api.geezsms.com/api/v1/sms/send";
 
 interface SendSMSParams {
   phone: string;
