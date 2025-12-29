@@ -4,6 +4,8 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import { setupAuth, registerAuthRoutes, seedGovAdmin } from "./auth";
+import * as chapa from "./services/chapa";
+import * as geezsms from "./services/geezsms";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -112,17 +114,52 @@ export async function registerRoutes(
       const input = api.sales.create.input.parse(req.body);
       const result = await storage.createSale(input);
       
-      // Mock Chapa payment URL if needed
       let paymentUrl = undefined;
-      if (input.paymentMethod === "chapa") {
-        paymentUrl = `https://checkout.chapa.co/checkout/payment/${result.payment.id}`; // Mock URL
+      
+      if (input.paymentMethod === "chapa" && process.env.CHAPA_SECRET_KEY) {
+        try {
+          const txRef = chapa.generateTxRef();
+          const merchant = await storage.getMerchant(input.merchantId);
+          const host = process.env.REPLIT_DEV_DOMAIN 
+            ? `https://${process.env.REPLIT_DEV_DOMAIN}` 
+            : "http://localhost:5000";
+          
+          const chapaResponse = await chapa.initializePayment({
+            amount: Number(result.sale.total),
+            email: input.customerEmail || "customer@example.com",
+            firstName: input.customerName?.split(" ")[0] || "Customer",
+            lastName: input.customerName?.split(" ")[1] || "",
+            txRef,
+            callbackUrl: `${host}/api/payments/chapa/callback`,
+            returnUrl: `${host}/merchant/pos?payment=success&receipt=${result.sale.receiptNo}`,
+            phoneNumber: input.customerPhone,
+            customization: {
+              title: merchant?.businessName || "RAVAS Payment",
+              description: `Receipt #${result.sale.receiptNo}`,
+            },
+          });
+          
+          paymentUrl = chapaResponse.data.checkout_url;
+          
+          await storage.updatePayment(result.payment.id, {
+            providerTxRef: txRef,
+            status: "initiated",
+          });
+        } catch (chapaError) {
+          console.error("Chapa initialization failed:", chapaError);
+        }
       }
 
-      // Mock PDF Generation Task (async)
-      // setTimeout(() => generatePDF(result.sale.id), 1000);
-
-      // Mock SMS Task (async)
-      // setTimeout(() => sendSMS(result.sale.customerPhone, result.sale.receiptNo), 1000);
+      // Only send SMS immediately for cash payments (already confirmed)
+      if (input.paymentMethod === "cash" && input.customerPhone && process.env.GEEZSMS_API_KEY) {
+        const merchant = await storage.getMerchant(input.merchantId);
+        geezsms.sendReceiptNotification(
+          input.customerPhone,
+          result.sale.receiptNo,
+          Number(result.sale.total),
+          merchant?.businessName || "Merchant"
+        ).catch(err => console.error("SMS notification failed:", err));
+      }
 
       res.status(201).json({
         saleId: result.sale.id,
@@ -133,6 +170,60 @@ export async function registerRoutes(
     } catch (err) {
       console.error(err);
       res.status(400).json({ message: "Failed to create sale" });
+    }
+  });
+
+  // Chapa webhook callback
+  app.post("/api/payments/chapa/callback", async (req, res) => {
+    try {
+      const { tx_ref, status } = req.body;
+      console.log("Chapa callback received:", { tx_ref, status });
+      
+      if (status === "success" && tx_ref) {
+        const verification = await chapa.verifyPayment(tx_ref);
+        
+        if (verification.status === "success" && verification.data.status === "success") {
+          const payment = await storage.getPaymentByTxRef(tx_ref);
+          if (payment) {
+            await storage.updatePayment(payment.id, { 
+              status: "success",
+            });
+            
+            // Update sale status to paid
+            await storage.updateSaleStatus(payment.saleId, "paid");
+            
+            // Send SMS notification after payment confirmed
+            const confirmedSale = await storage.getSaleById(payment.saleId);
+            
+            if (confirmedSale?.customerPhone && process.env.GEEZSMS_API_KEY) {
+              const merchant = await storage.getMerchant(confirmedSale.merchantId);
+              geezsms.sendReceiptNotification(
+                confirmedSale.customerPhone,
+                confirmedSale.receiptNo,
+                Number(confirmedSale.total),
+                merchant?.businessName || "Merchant"
+              ).catch(err => console.error("SMS notification failed:", err));
+            }
+            
+            console.log(`Payment ${tx_ref} verified and sale marked as paid`);
+          }
+        }
+      }
+      
+      res.json({ received: true });
+    } catch (err) {
+      console.error("Chapa callback error:", err);
+      res.status(500).json({ error: "Callback processing failed" });
+    }
+  });
+
+  // Verify Chapa payment manually
+  app.get("/api/payments/chapa/verify/:txRef", async (req, res) => {
+    try {
+      const verification = await chapa.verifyPayment(req.params.txRef);
+      res.json(verification);
+    } catch (err) {
+      res.status(400).json({ message: "Verification failed" });
     }
   });
 

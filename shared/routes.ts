@@ -110,6 +110,8 @@ export const api = {
         merchantId: z.number(),
         cashierId: z.string(),
         customerPhone: z.string().optional(),
+        customerEmail: z.string().optional(),
+        customerName: z.string().optional(),
         paymentMethod: z.enum(["cash", "chapa"]),
         lines: z.array(z.object({
           itemId: z.number().optional(),

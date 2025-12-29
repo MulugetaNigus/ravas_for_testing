@@ -173,6 +173,8 @@ export type CreateSaleRequest = {
   merchantId: number;
   cashierId: string;
   customerPhone?: string;
+  customerEmail?: string;
+  customerName?: string;
   paymentMethod: "cash" | "chapa";
   lines: {
     itemId?: number;

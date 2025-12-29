@@ -32,7 +32,13 @@ export interface IStorage {
   // Sales
   createSale(data: CreateSaleRequest): Promise<{ sale: Sale; lines: SaleLine[]; payment: Payment }>;
   getSales(merchantId?: number): Promise<Sale[]>;
+  getSaleById(id: number): Promise<Sale | undefined>;
   getSaleByReceipt(receiptNo: string): Promise<Sale | undefined>;
+  
+  // Payments
+  getPaymentByTxRef(txRef: string): Promise<Payment | undefined>;
+  updatePayment(id: number, updates: Partial<InsertPayment>): Promise<Payment>;
+  updateSaleStatus(id: number, status: string): Promise<Sale>;
   
   // Audits
   logAudit(log: any): Promise<void>;
@@ -165,6 +171,11 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(sales).orderBy(desc(sales.createdAt));
   }
 
+  async getSaleById(id: number): Promise<Sale | undefined> {
+    const [sale] = await db.select().from(sales).where(eq(sales.id, id));
+    return sale;
+  }
+
   async getSaleByReceipt(receiptNo: string): Promise<Sale | undefined> {
     const [sale] = await db.select().from(sales).where(eq(sales.receiptNo, receiptNo));
     return sale;
@@ -172,6 +183,24 @@ export class DatabaseStorage implements IStorage {
 
   async logAudit(log: any): Promise<void> {
     await db.insert(auditLogs).values(log);
+  }
+
+  async getPaymentByTxRef(txRef: string): Promise<Payment | undefined> {
+    const [payment] = await db.select().from(payments).where(eq(payments.providerTxRef, txRef));
+    return payment;
+  }
+
+  async updatePayment(id: number, updates: Partial<InsertPayment>): Promise<Payment> {
+    const [updated] = await db.update(payments).set(updates).where(eq(payments.id, id)).returning();
+    return updated;
+  }
+
+  async updateSaleStatus(id: number, status: string): Promise<Sale> {
+    const [updated] = await db.update(sales).set({ 
+      status, 
+      paidAt: status === "paid" ? new Date() : undefined 
+    }).where(eq(sales.id, id)).returning();
+    return updated;
   }
 }
 
