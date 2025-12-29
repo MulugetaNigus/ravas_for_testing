@@ -44,11 +44,14 @@ export async function sendSMS(params: SendSMSParams): Promise<SendSMSResponse> {
     msg: params.message,
   };
   
-  // Only include sender_id if configured
+  // Only include sender_id if it's a valid numeric ID
+  // GeezSMS requires sender_id to be an integer (the numeric ID from dashboard, not the name)
   if (senderId) {
-    // Try as integer first (some API versions require this)
     const numericId = parseInt(senderId);
-    payload.sender_id = isNaN(numericId) ? senderId : numericId;
+    if (!isNaN(numericId)) {
+      payload.sender_id = numericId;
+    }
+    // If sender_id is not numeric (like "TINA"), we skip it and use the default sender
   }
   
   console.log("GeezSMS request:", JSON.stringify(payload));
