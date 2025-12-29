@@ -232,6 +232,17 @@ export async function registerRoutes(
     res.json(sales);
   });
 
+  // === Government Dashboard Stats ===
+  app.get("/api/gov/stats", async (req, res) => {
+    try {
+      const stats = await storage.getDashboardStats();
+      res.json(stats);
+    } catch (err) {
+      console.error("Error fetching stats:", err);
+      res.status(500).json({ message: "Failed to fetch statistics" });
+    }
+  });
+
   // === Verify ===
   app.get(api.receipts.verify.path, async (req, res) => {
     const sale = await storage.getSaleByReceipt(req.params.receiptNo);

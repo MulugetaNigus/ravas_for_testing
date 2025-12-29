@@ -40,6 +40,21 @@ export interface IStorage {
   updatePayment(id: number, updates: Partial<InsertPayment>): Promise<Payment>;
   updateSaleStatus(id: number, status: string): Promise<Sale>;
   
+  // Dashboard Stats
+  getDashboardStats(): Promise<{
+    totalMerchants: number;
+    activeMerchants: number;
+    totalSales: number;
+    totalRevenue: number;
+    totalVatCollected: number;
+    todaySales: number;
+    todayRevenue: number;
+    todayVat: number;
+    recentSales: any[];
+    topMerchants: any[];
+    monthlyStats: any[];
+  }>;
+  
   // Audits
   logAudit(log: any): Promise<void>;
 }
@@ -197,10 +212,92 @@ export class DatabaseStorage implements IStorage {
 
   async updateSaleStatus(id: number, status: string): Promise<Sale> {
     const [updated] = await db.update(sales).set({ 
-      status, 
-      paidAt: status === "paid" ? new Date() : undefined 
+      status,
     }).where(eq(sales.id, id)).returning();
     return updated;
+  }
+
+  async getDashboardStats() {
+    const allMerchants = await db.select().from(merchants);
+    const activeMerchants = allMerchants.filter(m => m.status === "active");
+    
+    const allSales = await db.select().from(sales).orderBy(desc(sales.createdAt));
+    const paidSales = allSales.filter(s => s.status === "paid");
+    
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todaysSales = paidSales.filter(s => s.createdAt && new Date(s.createdAt) >= today);
+    
+    const totalRevenue = paidSales.reduce((sum, s) => sum + Number(s.total || 0), 0);
+    const totalVatCollected = paidSales.reduce((sum, s) => sum + Number(s.vatTotal || 0), 0);
+    const todayRevenue = todaysSales.reduce((sum, s) => sum + Number(s.total || 0), 0);
+    const todayVat = todaysSales.reduce((sum, s) => sum + Number(s.vatTotal || 0), 0);
+    
+    const recentSales = await Promise.all(
+      allSales.slice(0, 10).map(async (sale) => {
+        const merchant = await this.getMerchant(sale.merchantId);
+        return {
+          ...sale,
+          merchantName: merchant?.businessName || "Unknown",
+        };
+      })
+    );
+    
+    const merchantSalesMap = new Map<number, { merchantId: number; name: string; totalSales: number; totalVat: number }>();
+    for (const sale of paidSales) {
+      const existing = merchantSalesMap.get(sale.merchantId);
+      if (existing) {
+        existing.totalSales += Number(sale.total || 0);
+        existing.totalVat += Number(sale.vatTotal || 0);
+      } else {
+        const merchant = allMerchants.find(m => m.id === sale.merchantId);
+        merchantSalesMap.set(sale.merchantId, {
+          merchantId: sale.merchantId,
+          name: merchant?.businessName || "Unknown",
+          totalSales: Number(sale.total || 0),
+          totalVat: Number(sale.vatTotal || 0),
+        });
+      }
+    }
+    const topMerchants = Array.from(merchantSalesMap.values())
+      .sort((a, b) => b.totalVat - a.totalVat)
+      .slice(0, 5);
+    
+    const monthlyStats: { month: string; revenue: number; vat: number }[] = [];
+    const last6Months = [];
+    for (let i = 5; i >= 0; i--) {
+      const date = new Date();
+      date.setMonth(date.getMonth() - i);
+      last6Months.push({ year: date.getFullYear(), month: date.getMonth() });
+    }
+    
+    for (const { year, month } of last6Months) {
+      const monthSales = paidSales.filter(s => {
+        if (!s.createdAt) return false;
+        const d = new Date(s.createdAt);
+        return d.getFullYear() === year && d.getMonth() === month;
+      });
+      const monthName = new Date(year, month).toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+      monthlyStats.push({
+        month: monthName,
+        revenue: monthSales.reduce((sum, s) => sum + Number(s.total || 0), 0),
+        vat: monthSales.reduce((sum, s) => sum + Number(s.vatTotal || 0), 0),
+      });
+    }
+    
+    return {
+      totalMerchants: allMerchants.length,
+      activeMerchants: activeMerchants.length,
+      totalSales: paidSales.length,
+      totalRevenue,
+      totalVatCollected,
+      todaySales: todaysSales.length,
+      todayRevenue,
+      todayVat,
+      recentSales,
+      topMerchants,
+      monthlyStats,
+    };
   }
 }
 
