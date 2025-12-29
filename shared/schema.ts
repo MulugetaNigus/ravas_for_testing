@@ -1,18 +1,176 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, numeric, jsonb } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { users } from "./models/auth";
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+export * from "./models/auth";
+
+// === TABLE DEFINITIONS ===
+
+export const merchants = pgTable("merchants", {
+  id: serial("id").primaryKey(),
+  businessName: text("business_name").notNull(),
+  tin: text("tin").notNull().unique(), // Taxpayer ID
+  licenseNo: text("license_no"),
+  phone: text("phone").notNull(),
+  email: text("email"),
+  address: text("address"),
+  region: text("region"),
+  city: text("city"),
+  vatRegistered: boolean("vat_registered").default(true),
+  vatRate: numeric("vat_rate").default("0.15"), // 15%
+  status: text("status").default("active"), // active, suspended
+  approvedAt: timestamp("approved_at"),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const items = pgTable("items", {
+  id: serial("id").primaryKey(),
+  merchantId: integer("merchant_id").notNull(),
+  type: text("type").default("product"), // product, service
+  name: text("name").notNull(),
+  sku: text("sku"),
+  price: numeric("price").notNull(),
+  vatRate: numeric("vat_rate").default("0.15"),
+  stockEnabled: boolean("stock_enabled").default(true),
+  stockQty: integer("stock_qty").default(0),
+  isActive: boolean("is_active").default(true),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export const sales = pgTable("sales", {
+  id: serial("id").primaryKey(),
+  merchantId: integer("merchant_id").notNull(),
+  cashierId: text("cashier_id"), // Refers to users.id (varchar)
+  customerPhone: text("customer_phone"),
+  receiptNo: text("receipt_no").notNull().unique(),
+  status: text("status").default("paid"), // paid, pending, void, refund_requested
+  paymentMethod: text("payment_method").default("cash"), // cash, chapa
+  subtotal: numeric("subtotal").notNull(),
+  vatTotal: numeric("vat_total").notNull(),
+  total: numeric("total").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const saleLines = pgTable("sale_lines", {
+  id: serial("id").primaryKey(),
+  saleId: integer("sale_id").notNull(),
+  itemId: integer("item_id"), // Nullable for custom items
+  description: text("description").notNull(),
+  qty: integer("qty").notNull(),
+  unitPrice: numeric("unit_price").notNull(),
+  vatRate: numeric("vat_rate").notNull(),
+  lineTotal: numeric("line_total").notNull(),
+});
+
+export const payments = pgTable("payments", {
+  id: serial("id").primaryKey(),
+  saleId: integer("sale_id").notNull(),
+  provider: text("provider").default("cash"), // cash, chapa
+  amount: numeric("amount").notNull(),
+  status: text("status").default("success"), // initiated, success, failed
+  providerTxRef: text("provider_tx_ref"),
+  paidAt: timestamp("paid_at").defaultNow(),
+});
+
+export const receiptDocuments = pgTable("receipt_documents", {
+  id: serial("id").primaryKey(),
+  saleId: integer("sale_id").notNull(),
+  pdfUrl: text("pdf_url"),
+  shortCode: text("short_code").unique(),
+  generatedAt: timestamp("generated_at").defaultNow(),
+});
+
+export const auditLogs = pgTable("audit_logs", {
+  id: serial("id").primaryKey(),
+  actorId: text("actor_id"), // users.id
+  merchantId: integer("merchant_id"),
+  action: text("action").notNull(),
+  entityType: text("entity_type"),
+  entityId: text("entity_id"),
+  details: jsonb("details"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// === RELATIONS ===
+export const merchantsRelations = relations(merchants, ({ many }) => ({
+  items: many(items),
+  sales: many(sales),
+  users: many(users), // Users belong to merchants
+}));
+
+export const usersRelations = relations(users, ({ one }) => ({
+  merchant: one(merchants, {
+    fields: [users.merchantId],
+    references: [merchants.id],
+  }),
+}));
+
+export const salesRelations = relations(sales, ({ one, many }) => ({
+  merchant: one(merchants, {
+    fields: [sales.merchantId],
+    references: [merchants.id],
+  }),
+  lines: many(saleLines),
+  payments: many(payments),
+  receipt: one(receiptDocuments, {
+    fields: [sales.id],
+    references: [receiptDocuments.saleId],
+  }),
+}));
+
+export const saleLinesRelations = relations(saleLines, ({ one }) => ({
+  sale: one(sales, {
+    fields: [saleLines.saleId],
+    references: [sales.id],
+  }),
+  item: one(items, {
+    fields: [saleLines.itemId],
+    references: [items.id],
+  }),
+}));
+
+// === ZOD SCHEMAS ===
+export const insertMerchantSchema = createInsertSchema(merchants).omit({ id: true, approvedAt: true, createdAt: true });
+export const insertItemSchema = createInsertSchema(items).omit({ id: true });
+export const insertSaleSchema = createInsertSchema(sales).omit({ id: true, createdAt: true });
+export const insertSaleLineSchema = createInsertSchema(saleLines).omit({ id: true });
+export const insertPaymentSchema = createInsertSchema(payments).omit({ id: true, paidAt: true });
+
+// === TYPES ===
+export type Merchant = typeof merchants.$inferSelect;
+export type InsertMerchant = z.infer<typeof insertMerchantSchema>;
+
+export type Item = typeof items.$inferSelect;
+export type InsertItem = z.infer<typeof insertItemSchema>;
+
+export type Sale = typeof sales.$inferSelect;
+export type InsertSale = z.infer<typeof insertSaleSchema>;
+
+export type SaleLine = typeof saleLines.$inferSelect;
+export type InsertSaleLine = z.infer<typeof insertSaleLineSchema>;
+
+export type Payment = typeof payments.$inferSelect;
+export type InsertPayment = z.infer<typeof insertPaymentSchema>;
+
+export type ReceiptDocument = typeof receiptDocuments.$inferSelect;
+
+// Request Types
+export type CreateSaleRequest = {
+  merchantId: number;
+  cashierId: string;
+  customerPhone?: string;
+  paymentMethod: "cash" | "chapa";
+  lines: {
+    itemId?: number;
+    description: string;
+    qty: number;
+    unitPrice: number;
+    vatRate: number;
+  }[];
+};
+
+export type VerifyPaymentRequest = {
+  tx_ref: string;
+  status: "success" | "failed";
+};

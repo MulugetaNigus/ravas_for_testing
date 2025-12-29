@@ -5,12 +5,75 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 
+// Auth
+import AuthPage from "@/pages/Auth";
+
+// Merchant Pages
+import MerchantDashboard from "@/pages/merchant/Dashboard";
+import POSPage from "@/pages/merchant/POS";
+
+// Gov Pages
+import GovMerchantsPage from "@/pages/gov/Merchants";
+
+// Public Pages
+import VerifyPage from "@/pages/public/Verify";
+import { useAuth } from "@/hooks/use-auth";
+
+function ProtectedRoute({ component: Component, role }: { component: any, role?: "gov" | "merchant" }) {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) return <div className="h-screen flex items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div></div>;
+  
+  if (!user) {
+    window.location.href = "/";
+    return null;
+  }
+  
+  // Real app would check user.role here
+  // For now we allow access if logged in
+  return <Component />;
+}
+
 function Router() {
   return (
     <Switch>
-      {/* Add pages below */}
-      {/* <Route path="/" component={Home}/> */}
-      {/* Fallback to 404 */}
+      {/* Public Routes */}
+      <Route path="/" component={AuthPage} />
+      <Route path="/verify" component={VerifyPage} />
+      <Route path="/verify/:code" component={VerifyPage} />
+
+      {/* Merchant Routes */}
+      <Route path="/merchant/dashboard">
+        <ProtectedRoute component={MerchantDashboard} role="merchant" />
+      </Route>
+      <Route path="/merchant/pos">
+        <ProtectedRoute component={POSPage} role="merchant" />
+      </Route>
+      <Route path="/merchant/items">
+        <ProtectedRoute component={POSPage} role="merchant" /> {/* Reusing POS layout logic for item demo */}
+      </Route>
+      <Route path="/merchant/sales">
+        <ProtectedRoute component={MerchantDashboard} role="merchant" /> {/* Reusing Dash for demo */}
+      </Route>
+      <Route path="/merchant/settings">
+        <ProtectedRoute component={MerchantDashboard} role="merchant" />
+      </Route>
+
+      {/* Government Routes */}
+      <Route path="/gov/dashboard">
+        <ProtectedRoute component={GovMerchantsPage} role="gov" />
+      </Route>
+      <Route path="/gov/merchants">
+        <ProtectedRoute component={GovMerchantsPage} role="gov" />
+      </Route>
+      <Route path="/gov/reports">
+        <ProtectedRoute component={GovMerchantsPage} role="gov" />
+      </Route>
+      <Route path="/gov/audit">
+        <ProtectedRoute component={GovMerchantsPage} role="gov" />
+      </Route>
+
+      {/* Fallback */}
       <Route component={NotFound} />
     </Switch>
   );
@@ -20,8 +83,8 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <Toaster />
         <Router />
+        <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
   );

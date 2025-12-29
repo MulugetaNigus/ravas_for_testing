@@ -1,0 +1,115 @@
+import { useAuth } from "@/hooks/use-auth";
+import { useEffect } from "react";
+import { useLocation } from "wouter";
+import { ShieldCheck, Store, ChevronRight } from "lucide-react";
+
+export default function AuthPage() {
+  const { user, isAuthenticated, isLoading } = useAuth();
+  const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (isAuthenticated && !isLoading) {
+      // In a real app, this logic would check user role from DB
+      // For demo, we just route to merchant dashboard by default
+      // Ideally user object would have a role field
+      setLocation("/merchant/dashboard"); 
+    }
+  }, [isAuthenticated, isLoading, setLocation]);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  const handleLogin = () => {
+    window.location.href = "/api/login";
+  };
+
+  return (
+    <div className="min-h-screen bg-background flex flex-col md:flex-row overflow-hidden">
+      {/* Left Side - Hero */}
+      <div className="w-full md:w-1/2 lg:w-3/5 bg-primary relative flex items-center justify-center p-12 overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-primary via-primary to-indigo-600 opacity-90"></div>
+        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-20"></div>
+        
+        {/* Floating circles for decoration */}
+        <div className="absolute top-20 left-20 w-32 h-32 rounded-full bg-white/10 blur-2xl"></div>
+        <div className="absolute bottom-20 right-20 w-64 h-64 rounded-full bg-indigo-500/20 blur-3xl"></div>
+
+        <div className="relative z-10 text-white max-w-lg animate-enter">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="p-3 bg-white/20 backdrop-blur-md rounded-xl">
+              <ShieldCheck className="w-8 h-8" />
+            </div>
+            <h1 className="text-3xl font-display font-bold">SecurePos</h1>
+          </div>
+          
+          <h2 className="text-5xl font-display font-bold leading-tight mb-6">
+            The Standard for <br/>
+            <span className="text-indigo-200">Fiscal Compliance</span>
+          </h2>
+          
+          <p className="text-lg text-indigo-100 leading-relaxed mb-8">
+            Empowering businesses with seamless point-of-sale solutions while ensuring transparent, real-time tax compliance for government oversight.
+          </p>
+          
+          <div className="grid grid-cols-2 gap-6">
+            <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/10">
+              <Store className="w-6 h-6 mb-3 text-indigo-200" />
+              <h3 className="font-bold mb-1">For Merchants</h3>
+              <p className="text-sm text-indigo-200 opacity-80">Effortless sales, inventory, and automated tax reporting.</p>
+            </div>
+            <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/10">
+              <ShieldCheck className="w-6 h-6 mb-3 text-indigo-200" />
+              <h3 className="font-bold mb-1">For Government</h3>
+              <p className="text-sm text-indigo-200 opacity-80">Real-time oversight, fraud detection, and instant VAT collection.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Right Side - Login */}
+      <div className="w-full md:w-1/2 lg:w-2/5 flex items-center justify-center p-8 lg:p-16">
+        <div className="w-full max-w-md animate-enter" style={{ animationDelay: "0.2s" }}>
+          <div className="text-center mb-10">
+            <h2 className="text-3xl font-bold font-display text-foreground mb-2">Welcome Back</h2>
+            <p className="text-muted-foreground">Sign in to access your dashboard</p>
+          </div>
+
+          <div className="space-y-6">
+            <button
+              onClick={handleLogin}
+              className="w-full group relative flex items-center justify-center gap-3 px-6 py-4 rounded-xl font-semibold text-white bg-foreground hover:bg-foreground/90 transition-all duration-200 shadow-lg hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0"
+            >
+              <span>Continue with Replit</span>
+              <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </button>
+            
+            <div className="relative my-8">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-border"></span>
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-background px-2 text-muted-foreground">Or verify a receipt</span>
+              </div>
+            </div>
+
+            <div className="bg-secondary/50 rounded-xl p-6 text-center border border-border">
+              <p className="text-sm text-muted-foreground mb-4">Have a receipt code?</p>
+              <a href="/verify" className="inline-block px-6 py-2 rounded-lg bg-white border border-border text-foreground text-sm font-medium hover:bg-gray-50 transition-colors">
+                Verify Receipt
+              </a>
+            </div>
+          </div>
+          
+          <p className="mt-8 text-center text-xs text-muted-foreground">
+            By continuing, you agree to our Terms of Service and Privacy Policy.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

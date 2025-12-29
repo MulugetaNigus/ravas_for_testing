@@ -1,0 +1,596 @@
+RAVAS — Replit Build Instruction (Laravel + Twilio + Chapa)
+0) Product definition
+
+Build Ravas, a VAT tax collection & e-receipt system with:
+
+Government dashboard
+
+Merchant portal (inventory + POS + sales + receipts)
+
+Customer receipt verification portal
+
+Chapa payment collection
+
+Twilio SMS notifications
+
+PDF receipt generation + hosted URL
+
+Search purchase/sales history by TIN or phone
+
+Complete audit logs + role-based access
+
+VAT reporting + tax summaries
+
+System must be fully responsive (mobile + desktop) and production-ready.
+
+1) Tech stack & architecture
+
+Backend: Laravel 11 (or latest stable Laravel)
+
+Database: PostgreSQL (preferred) or MySQL
+
+Auth: Laravel Breeze or Jetstream (Breeze recommended for speed)
+
+Queue: Laravel Queue (database queue) for SMS sending & PDF generation
+
+Storage: Laravel Storage (local filesystem for Replit; S3-ready abstraction)
+
+PDF: barryvdh/laravel-dompdf or spatie/browsershot (dompdf is simpler)
+
+Permissions: spatie/laravel-permission
+
+Audit logs: custom audit_logs table + middleware logging OR spatie/laravel-activitylog
+
+API: REST for POS actions + webhook endpoints for Chapa
+
+Frontend UI: Blade + Tailwind (fast), with clean dashboard layout
+
+2) Core roles & access control
+
+Implement role-based access:
+
+Super Admin (System owner)
+
+Government Admin
+
+Government Auditor/Viewer
+
+Merchant Owner
+
+Merchant Cashier
+
+Support/Compliance Officer (optional)
+
+Permission examples:
+
+Government: create/approve merchants, set VAT rules, view reports, search transactions, export, audit logs.
+
+Merchant Owner: manage inventory, staff users, sales, refunds (if allowed), view reports.
+
+Cashier: POS, create receipts, view own shift/day sales only.
+
+Every sensitive action must be permission-checked.
+
+3) Main modules (must include)
+A) Government Dashboard
+
+Government users can:
+
+Create merchants (or approve merchant registrations)
+
+Merchant profile: business name, TIN, license no, owner name, phone, email, address, region/city, VAT registered (yes/no), VAT rate, status (active/suspended)
+
+Manage merchants revenue
+
+View total sales, VAT collected, cash vs chapa split, daily/monthly trends
+
+Search
+
+Search purchase history by customer phone OR receipt number OR reference code
+
+Search seller sales history by merchant TIN OR merchant phone
+
+Transaction analytics
+
+Top merchants, top categories, suspicious patterns (optional rule-based flags)
+
+Exports
+
+Export transactions, VAT summaries, merchant reports (CSV/PDF)
+
+Compliance tools
+
+Suspend merchant, lock POS, reset merchant keys, view audit logs
+
+Global settings
+
+VAT rates (default + per category optional)
+
+Receipt numbering format
+
+SMS templates
+
+Chapa config controls (env-driven but settable)
+
+Twilio config (env-driven)
+
+B) Merchant Portal
+
+Merchant can:
+
+Inventory management
+
+Products/services CRUD: name, SKU, unit, price, VAT category/rate, stock tracking on/off, current stock, reorder level
+
+POS
+
+Add items to cart, apply quantity, discount (optional), compute VAT, show totals
+
+Payment type: Cash or Chapa
+
+“Instant receipt” mode (no inventory item required): custom description + amount + VAT
+
+Receipts & invoices
+
+Generate receipt with:
+
+Merchant info + TIN
+
+Customer phone (required for SMS)
+
+Items, VAT breakdown, totals
+
+Payment method + Chapa reference when paid
+
+Unique receipt number + QR code (verification link)
+
+SMS on sale
+
+Automatically send SMS to customer:
+
+“Thank you… Amount… VAT… Receipt: <short URL>”
+
+Include PDF URL in SMS
+
+Sales history
+
+Filter by date range, cashier, payment method, receipt no, customer phone
+
+Reports
+
+Daily sales, VAT collected, cash vs chapa, best selling items, stock movement
+
+Merchant users (staff)
+
+Create cashier accounts, reset passwords, assign roles, session logouts
+
+Refunds/cancellations
+
+Allow “void receipt” only within a policy window (ex: same day) and log it.
+
+For Chapa-paid receipts: mark “refund requested” (real payout/refund policy may vary) and keep audit trail.
+
+C) Customer Receipt Verification Portal (public)
+
+Public page to verify:
+
+Search by Receipt No or QR code
+
+Display read-only receipt details
+
+Optional: customer can enter phone to see their receipts list (OTP optional)
+
+4) VAT & tax logic
+
+Implement VAT calculation with flexibility:
+
+Each product/service has:
+
+vat_rate (default from merchant or system), and vat_inclusive flag (optional)
+
+On each sale:
+
+Compute VAT per line item and totals
+
+Store breakdown:
+
+subtotal_excl_vat
+
+vat_amount
+
+total_incl_vat
+
+Must support:
+
+VAT registered merchants (VAT applied)
+
+Non-VAT merchants (VAT = 0, but still issue receipt)
+
+Government reports must aggregate:
+
+VAT collected by day/month
+
+VAT collected per merchant
+
+VAT collected per category (if category exists)
+
+5) Database schema (minimum)
+
+Create migrations for:
+
+Users & roles
+
+users: id, name, email, phone, password, merchant_id nullable, status, last_login_at
+
+Spatie tables: roles, permissions, model_has_roles, etc.
+
+Merchants
+
+merchants: id, business_name, tin, license_no, phone, email, address, region, city, vat_registered, default_vat_rate, status, approved_at, created_by (gov user)
+
+Products/Services
+
+items: id, merchant_id, type (product/service), name, sku nullable, price, vat_rate, stock_enabled, stock_qty, reorder_level, is_active
+
+Sales & receipts
+
+sales: id, merchant_id, cashier_id, customer_phone, receipt_no, status (paid/pending/void/refund_requested), payment_method (cash/chapa), currency (ETB), subtotal, vat_total, discount_total, total, notes, created_at
+
+sale_lines: id, sale_id, item_id nullable, description, qty, unit_price, vat_rate, line_subtotal, line_vat, line_total
+
+Payments
+
+payments: id, sale_id, provider (chapa/cash), amount, status (initiated/success/failed), provider_tx_ref, provider_ref_id, paid_at, meta_json
+
+Receipt documents
+
+receipt_documents: id, sale_id, pdf_path, pdf_url, short_code, generated_at
+
+Audit logs
+
+audit_logs: id, actor_user_id nullable, merchant_id nullable, action, entity_type, entity_id, before_json, after_json, ip_address, user_agent, created_at
+
+Settings
+
+system_settings: key, value (json), updated_by
+
+SMS logs
+
+sms_logs: id, sale_id nullable, to_phone, message, provider_sid, status, error_message, sent_at
+
+Add indexes:
+
+merchants(tin), merchants(phone)
+
+sales(receipt_no), sales(customer_phone), sales(merchant_id, created_at)
+
+payments(provider_tx_ref), payments(provider_ref_id)
+
+6) Receipt numbering + QR verification
+
+Generate receipt number format:
+
+Example: RVS-{MERCHANTID}-{YYYYMMDD}-{SEQ}
+
+Ensure unique per merchant per day (atomic sequence).
+
+Generate QR code that links to:
+
+/verify/{receipt_no} or /v/{short_code}
+
+7) Chapa payment integration (full flow)
+A) Merchant POS initiates Chapa payment
+
+When merchant chooses “Chapa”:
+
+Create sale in pending status
+
+Call Chapa Initialize Transaction endpoint with:
+
+amount, currency ETB, tx_ref unique, callback/return URLs
+
+customer phone/name (if required)
+
+Save payments record with status initiated
+
+Redirect to Chapa checkout URL
+
+B) Webhook verification
+
+Implement webhook endpoint:
+
+POST /webhooks/chapa
+
+On webhook:
+
+Verify authenticity (signature if available / verify transaction via API)
+
+Verify transaction status using Chapa “verify transaction” endpoint
+
+Mark payment success
+
+Mark sale paid
+
+Dispatch jobs:
+
+Generate PDF receipt
+
+Send Twilio SMS to customer with receipt link
+
+Log everything in audit logs
+
+C) Failure handling
+
+If failed/cancelled:
+
+Mark payment failed
+
+Keep sale pending/failed
+
+Allow merchant to retry payment or switch to cash (with audit log)
+
+8) Twilio SMS integration
+Required behaviors
+
+Send SMS only after:
+
+Cash sale is saved as paid, OR
+
+Chapa payment verified as success
+
+SMS template (configurable):
+
+“RAVAS: Receipt {receipt_no}. Total {total} ETB (VAT {vat_total}). Download: {pdf_url}”
+
+Create a queue job: SendReceiptSmsJob
+
+Save status to sms_logs
+
+Phone normalization
+
+Normalize Ethiopian numbers:
+
+Accept 09xxxxxxxx, +2519xxxxxxxx, 2519xxxxxxxx
+
+Store canonical form +2519xxxxxxxx
+
+9) PDF receipt generation + URL hosting
+PDF generation
+
+Create a Blade view for receipt: resources/views/receipts/pdf.blade.php
+
+Include:
+
+Merchant name, address, TIN
+
+Receipt no, date/time, cashier
+
+Customer phone
+
+Line items table
+
+Subtotal, VAT, total
+
+Payment method + Chapa ref if applicable
+
+QR code verification link
+
+Generate PDF in a queued job: GenerateReceiptPdfJob
+
+Storage + URLs
+
+Store pdf to storage/app/public/receipts/{merchant_id}/{receipt_no}.pdf
+
+Create a public URL via php artisan storage:link
+
+Create a short link table:
+
+short_code like A7K29Q
+
+Public route /r/{short_code} redirects to actual pdf URL
+
+SMS should use short URL to keep SMS short.
+
+10) Security, compliance, and auditability (must-have)
+
+Enforce HTTPS-ready settings
+
+CSRF protection for web routes
+
+Rate limiting for:
+
+public verify page
+
+chapa webhooks
+
+Audit logs on:
+
+merchant create/update/suspend
+
+item create/update/delete
+
+sale creation/void/refund request
+
+payment verify outcomes
+
+user role changes
+
+Data integrity:
+
+prevent editing paid receipts (only void with reason)
+
+keep immutable snapshot of receipt lines (store description + prices in sale_lines)
+
+11) UI/UX pages list (build these screens)
+Government dashboard
+
+Overview: totals, VAT collected today/month, active merchants
+
+Merchants list + create merchant form + approve/suspend
+
+Merchant detail page: sales chart, VAT chart, cash vs chapa
+
+Transactions search page:
+
+search by TIN / merchant phone
+
+search by customer phone
+
+search by receipt number
+
+filters (date, status, payment method)
+
+Reports page:
+
+daily/monthly VAT summary
+
+export buttons
+
+Audit log viewer
+
+Merchant portal
+
+Dashboard: today sales, VAT today, pending chapa, stock alerts
+
+Items: list + create/edit
+
+POS:
+
+cart UI + customer phone input
+
+cash/chapa toggle
+
+print preview (optional)
+
+Receipts list + receipt details + re-send SMS button
+
+Reports:
+
+daily/monthly sales & VAT
+
+Users:
+
+create cashier, roles
+
+Settings:
+
+merchant VAT defaults, receipt footer text
+
+Public
+
+Verify receipt page (receipt no / QR link)
+
+Show receipt summary + download pdf link
+
+12) Replit setup steps (do automatically)
+
+In Replit:
+
+Create new Repl (PHP / Laravel template if available).
+
+Install dependencies:
+
+composer install
+
+npm install && npm run build
+
+Configure .env:
+
+APP_URL
+
+DB credentials
+
+TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM
+
+CHAPA_SECRET_KEY, CHAPA_BASE_URL
+
+QUEUE_CONNECTION=database
+
+Run:
+
+php artisan key:generate
+
+php artisan migrate --seed
+
+php artisan storage:link
+
+Start queue worker:
+
+php artisan queue:work
+
+Seed default roles + super admin + gov admin.
+
+13) Seed data & first admin accounts
+
+Create seeders:
+
+Roles/permissions seeder
+
+Super admin:
+
+email: admin@ravas.local
+
+password: Admin@12345 (force change on first login optional)
+
+Government admin:
+
+gov@ravas.local
+ / Gov@12345
+
+Demo merchant + cashier accounts for testing
+
+14) Testing checklist (build automated tests)
+
+Add feature tests for:
+
+Merchant creation by gov
+
+Item CRUD permission checks
+
+Cash sale creates paid receipt + PDF + SMS job queued
+
+Chapa sale flow: initiate -> webhook verify -> paid -> jobs queued
+
+Public verify page access & rate limiting
+
+Audit logs created on key actions
+
+15) Critical edge cases to implement
+
+Duplicate receipt prevention (unique constraint)
+
+Failed Chapa verification should not mark paid
+
+SMS failure should not break sale completion (log error + allow resend)
+
+PDF generation failure: mark status and allow regenerate
+
+Voiding receipts must create reversal record:
+
+Either negative “adjustment receipt” OR status void with reason + excluded from VAT totals but kept for audit
+
+Timezone should be Africa/Addis_Ababa for timestamps
+
+16) Deliverables
+
+At the end, provide:
+
+Running web app with 3 dashboards (Gov/Merchant/Public verify)
+
+Admin credentials
+
+Full source code
+
+Database migrations + seeders
+
+Documentation:
+
+Setup guide
+
+Chapa webhook setup
+
+Twilio setup
+
+How merchant uses POS
+
+Government search/reporting guide
