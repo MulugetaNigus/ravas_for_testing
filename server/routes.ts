@@ -28,6 +28,20 @@ export async function registerRoutes(
     try {
       const input = api.merchants.create.input.parse(req.body);
       const merchant = await storage.createMerchant(input);
+      
+      // Send welcome SMS to merchant
+      if (merchant.phone) {
+        try {
+          await geezsms.sendSms(
+            merchant.phone,
+            `Welcome to RAVAS! Your business "${merchant.businessName}" has been registered. TIN: ${merchant.tin}. You can now start using our VAT tax collection system.`
+          );
+          console.log(`Welcome SMS sent to merchant ${merchant.businessName}`);
+        } catch (smsErr) {
+          console.error("Failed to send welcome SMS:", smsErr);
+        }
+      }
+      
       res.status(201).json(merchant);
     } catch (err) {
       if (err instanceof z.ZodError) {
