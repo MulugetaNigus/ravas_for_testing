@@ -32,10 +32,10 @@ export async function registerRoutes(
       // Send welcome SMS to merchant
       if (merchant.phone) {
         try {
-          await geezsms.sendSms(
-            merchant.phone,
-            `Welcome to RAVAS! Your business "${merchant.businessName}" has been registered. TIN: ${merchant.tin}. You can now start using our VAT tax collection system.`
-          );
+          await geezsms.sendSMS({
+            phone: merchant.phone,
+            message: `Welcome to RAVAS! Your business "${merchant.businessName}" has been registered. TIN: ${merchant.tin}. You can now start using our VAT tax collection system.`
+          });
           console.log(`Welcome SMS sent to merchant ${merchant.businessName}`);
         } catch (smsErr) {
           console.error("Failed to send welcome SMS:", smsErr);
@@ -153,18 +153,23 @@ export async function registerRoutes(
             ? `https://${process.env.REPLIT_DEV_DOMAIN}` 
             : "http://localhost:5000";
           
+          // Chapa requires: title max 16 chars, description only letters/numbers/hyphens/underscores/spaces/dots
+          const titleRaw = merchant?.businessName || "RAVAS";
+          const title = titleRaw.substring(0, 16);
+          const description = `Receipt ${result.sale.receiptNo}`.replace(/[^a-zA-Z0-9\-_\s.]/g, "");
+          
           const chapaResponse = await chapa.initializePayment({
             amount: Number(result.sale.total),
-            email: input.customerEmail || "customer@example.com",
+            email: input.customerEmail || `customer-${Date.now()}@ravas.local`,
             firstName: input.customerName?.split(" ")[0] || "Customer",
-            lastName: input.customerName?.split(" ")[1] || "",
+            lastName: input.customerName?.split(" ")[1] || "User",
             txRef,
             callbackUrl: `${host}/api/payments/chapa/callback`,
             returnUrl: `${host}/merchant/pos?payment=success&receipt=${result.sale.receiptNo}`,
             phoneNumber: input.customerPhone,
             customization: {
-              title: merchant?.businessName || "RAVAS Payment",
-              description: `Receipt #${result.sale.receiptNo}`,
+              title,
+              description,
             },
           });
           
