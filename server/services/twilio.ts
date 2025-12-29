@@ -25,15 +25,25 @@ async function getCredentials() {
     }
   ).then(res => res.json()).then(data => data.items?.[0]);
 
-  if (!connectionSettings || (!connectionSettings.settings.account_sid || !connectionSettings.settings.api_key || !connectionSettings.settings.api_key_secret)) {
+  console.log("Raw Twilio settings:", JSON.stringify(connectionSettings?.settings, null, 2));
+  
+  if (!connectionSettings?.settings) {
     throw new Error('Twilio not connected');
   }
-  return {
-    accountSid: connectionSettings.settings.account_sid,
-    apiKey: connectionSettings.settings.api_key,
-    apiKeySecret: connectionSettings.settings.api_key_secret,
-    phoneNumber: connectionSettings.settings.phone_number
-  };
+  
+  const settings = connectionSettings.settings;
+  
+  // The Replit connector may use different field names
+  const accountSid = settings.account_sid || settings.accountSid;
+  const apiKey = settings.api_key || settings.apiKey;
+  const apiKeySecret = settings.api_key_secret || settings.apiKeySecret;
+  const phoneNumber = settings.phone_number || settings.phoneNumber;
+  
+  if (!accountSid || !apiKey || !apiKeySecret) {
+    throw new Error('Twilio credentials missing');
+  }
+  
+  return { accountSid, apiKey, apiKeySecret, phoneNumber };
 }
 
 export async function getTwilioClient() {
