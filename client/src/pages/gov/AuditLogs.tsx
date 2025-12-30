@@ -23,6 +23,8 @@ import {
 } from "@/components/ui/table";
 import { FileText, Filter, Calendar, ChevronLeft, ChevronRight, Loader2, Building2 } from "lucide-react";
 import type { Merchant } from "@shared/schema";
+import { Sidebar } from "@/components/Sidebar";
+import { BottomNav } from "@/components/BottomNav";
 
 interface AuditLog {
   id: number;
@@ -120,17 +122,21 @@ export default function GovAuditLogs() {
   };
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold" data-testid="text-page-title">System Audit Logs</h1>
-          <p className="text-muted-foreground">Monitor all system activities across merchants</p>
-        </div>
-        <Badge variant="outline" className="w-fit">
-          <FileText className="w-4 h-4 mr-1" />
-          {total} Records
-        </Badge>
-      </div>
+    <div className="flex min-h-screen bg-background">
+      <Sidebar role="gov" />
+      
+      <main className="flex-1 md:ml-64 p-4 md:p-8 pb-20 md:pb-8 overflow-y-auto">
+        <div className="space-y-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-bold" data-testid="text-page-title">System Audit Logs</h1>
+              <p className="text-muted-foreground">Monitor all system activities across merchants</p>
+            </div>
+            <Badge variant="outline" className="w-fit">
+              <FileText className="w-4 h-4 mr-1" />
+              {total} Records
+            </Badge>
+          </div>
 
       <Card>
         <CardHeader className="pb-4">
@@ -330,6 +336,10 @@ export default function GovAuditLogs() {
           )}
         </CardContent>
       </Card>
+        </div>
+      </main>
+
+      <BottomNav role="gov" />
     </div>
   );
 }
