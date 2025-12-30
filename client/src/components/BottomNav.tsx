@@ -10,6 +10,7 @@ import {
   TrendingUp,
   Users
 } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface BottomNavProps {
   role: "gov" | "merchant";
@@ -17,20 +18,21 @@ interface BottomNavProps {
 
 export function BottomNav({ role }: BottomNavProps) {
   const [location] = useLocation();
+  const { t } = useLanguage();
 
   const merchantLinks = [
-    { href: "/merchant/dashboard", label: "Home", icon: LayoutDashboard },
-    { href: "/merchant/pos", label: "POS", icon: ShoppingCart },
-    { href: "/merchant/items", label: "Items", icon: Package },
-    { href: "/merchant/sales", label: "Sales", icon: FileText },
-    { href: "/merchant/settings", label: "More", icon: Settings },
+    { href: "/merchant/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
+    { href: "/merchant/pos", labelKey: "pos", icon: ShoppingCart },
+    { href: "/merchant/items", labelKey: "inventory", icon: Package },
+    { href: "/merchant/sales", labelKey: "sales", icon: FileText },
+    { href: "/merchant/settings", labelKey: "settings", icon: Settings },
   ];
 
   const govLinks = [
-    { href: "/gov/dashboard", label: "Home", icon: LayoutDashboard },
-    { href: "/gov/merchants", label: "Merchants", icon: Store },
-    { href: "/gov/users", label: "Users", icon: Users },
-    { href: "/gov/reports", label: "Reports", icon: TrendingUp },
+    { href: "/gov/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
+    { href: "/gov/merchants", labelKey: "merchants", icon: Store },
+    { href: "/gov/users", labelKey: "users", icon: Users },
+    { href: "/gov/reports", labelKey: "reports", icon: TrendingUp },
   ];
 
   const links = role === "gov" ? govLinks : merchantLinks;
@@ -62,7 +64,7 @@ export function BottomNav({ role }: BottomNavProps) {
                   "text-[10px] font-medium",
                   isActive && "text-primary font-semibold"
                 )}>
-                  {link.label}
+                  {t(link.labelKey)}
                 </span>
               </div>
             </Link>

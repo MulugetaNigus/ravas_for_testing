@@ -5,10 +5,11 @@ import { useCategories, useCreateCategory, useDeleteCategory } from "@/hooks/use
 import { useState } from "react";
 import { 
   Plus, Search, Package, Wrench, Trash2, X, Tag, 
-  FolderPlus, MoreVertical, Edit2 
+  FolderPlus
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ItemForm {
   name: string;
@@ -34,6 +35,7 @@ const categoryColors = [
 ];
 
 export default function InventoryPage() {
+  const { t } = useLanguage();
   const merchantId = 1;
   const { data: items, isLoading: itemsLoading } = useItems(merchantId);
   const { data: categories, isLoading: catsLoading } = useCategories(merchantId);
@@ -61,7 +63,7 @@ export default function InventoryPage() {
 
   const handleCreateItem = () => {
     if (!itemForm.name.trim() || !itemForm.price) {
-      toast({ title: "Error", description: "Name and price are required", variant: "destructive" });
+      toast({ title: t("error"), description: `${t("name")} ${t("price")}`, variant: "destructive" });
       return;
     }
 
@@ -85,7 +87,7 @@ export default function InventoryPage() {
 
   const handleCreateCategory = () => {
     if (!newCategoryName.trim()) {
-      toast({ title: "Error", description: "Category name is required", variant: "destructive" });
+      toast({ title: t("error"), description: t("category_name"), variant: "destructive" });
       return;
     }
 
@@ -112,8 +114,8 @@ export default function InventoryPage() {
         <header className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b border-border px-4 md:px-8 py-4 md:py-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <h1 className="text-xl md:text-2xl font-display font-bold">Inventory</h1>
-              <p className="text-sm text-muted-foreground">Manage your products, services, and categories</p>
+              <h1 className="text-xl md:text-2xl font-display font-bold">{t("inventory")}</h1>
+              <p className="text-sm text-muted-foreground">{t("manage_inventory")}</p>
             </div>
             <div className="flex gap-2">
               <button
@@ -122,7 +124,7 @@ export default function InventoryPage() {
                 className="flex items-center gap-1.5 px-3 py-2 bg-secondary text-secondary-foreground hover:bg-secondary/80 rounded-xl text-sm font-medium transition-all"
               >
                 <FolderPlus className="w-4 h-4" />
-                <span className="hidden sm:inline">Category</span>
+                <span className="hidden sm:inline">{t("category")}</span>
               </button>
               <button
                 onClick={() => setShowItemModal(true)}
@@ -130,7 +132,7 @@ export default function InventoryPage() {
                 className="flex items-center gap-1.5 px-4 py-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl text-sm font-medium shadow-lg shadow-primary/20 transition-all"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add Item</span>
+                <span>{t("add_item")}</span>
               </button>
             </div>
           </div>
@@ -140,7 +142,7 @@ export default function InventoryPage() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
               <input 
-                placeholder="Search inventory..." 
+                placeholder={t("search_inventory")} 
                 className="w-full pl-10 pr-4 py-2.5 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -156,7 +158,7 @@ export default function InventoryPage() {
                   filterType === "all" ? "bg-primary text-primary-foreground" : "bg-secondary"
                 )}
               >
-                All
+                {t("all")}
               </button>
               <button
                 onClick={() => setFilterType("product")}
@@ -165,7 +167,7 @@ export default function InventoryPage() {
                   filterType === "product" ? "bg-primary text-primary-foreground" : "bg-secondary"
                 )}
               >
-                <Package className="w-3.5 h-3.5" /> Products
+                <Package className="w-3.5 h-3.5" /> {t("products")}
               </button>
               <button
                 onClick={() => setFilterType("service")}
@@ -174,7 +176,7 @@ export default function InventoryPage() {
                   filterType === "service" ? "bg-primary text-primary-foreground" : "bg-secondary"
                 )}
               >
-                <Wrench className="w-3.5 h-3.5" /> Services
+                <Wrench className="w-3.5 h-3.5" /> {t("services")}
               </button>
             </div>
           </div>
@@ -189,7 +191,7 @@ export default function InventoryPage() {
                   filterCategory === null ? "bg-foreground text-background" : "bg-secondary"
                 )}
               >
-                All Categories
+                {t("all_categories")}
               </button>
               {categories.map((cat: any) => (
                 <button
@@ -235,7 +237,7 @@ export default function InventoryPage() {
                         {category && (
                           <span 
                             className="px-2 py-0.5 rounded-full text-[10px] font-medium text-white"
-                            style={{ backgroundColor: category.color }}
+                            style={{ backgroundColor: category.color || "#617be7" }}
                           >
                             {category.name}
                           </span>
@@ -253,13 +255,13 @@ export default function InventoryPage() {
                     <p className="text-lg font-bold text-primary">ETB {Number(item.price).toLocaleString()}</p>
                     
                     <div className="flex items-center justify-between mt-3 pt-3 border-t border-border text-xs text-muted-foreground">
-                      <span>VAT: {(Number(item.vatRate) * 100).toFixed(0)}%</span>
+                      <span>{t("vat")}: {(Number(item.vatRate) * 100).toFixed(0)}%</span>
                       {item.type === "product" && (
                         <span className={cn(
                           "font-medium",
                           item.stockQty <= 5 ? "text-amber-600" : "text-green-600"
                         )}>
-                          Stock: {item.stockQty}
+                          {t("stock")}: {item.stockQty}
                         </span>
                       )}
                     </div>
@@ -270,8 +272,8 @@ export default function InventoryPage() {
           ) : (
             <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
               <Package className="w-16 h-16 mb-4 opacity-30" />
-              <p className="text-lg font-medium">No items found</p>
-              <p className="text-sm">Add your first product or service</p>
+              <p className="text-lg font-medium">{t("no_items_found")}</p>
+              <p className="text-sm">{t("add_first_item")}</p>
             </div>
           )}
         </div>
@@ -285,7 +287,7 @@ export default function InventoryPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-bold font-display">Add New Item</h2>
+              <h2 className="text-xl font-bold font-display">{t("add_new_item")}</h2>
               <button onClick={() => setShowItemModal(false)} className="p-2 hover:bg-secondary rounded-full">
                 <X className="w-5 h-5" />
               </button>
@@ -304,8 +306,8 @@ export default function InventoryPage() {
                 )}
               >
                 <Package className="w-6 h-6" />
-                <span className="font-medium">Product</span>
-                <span className="text-xs text-muted-foreground">Physical goods with stock</span>
+                <span className="font-medium">{t("product")}</span>
+                <span className="text-xs text-muted-foreground">{t("physical_goods")}</span>
               </button>
               <button
                 type="button"
@@ -318,14 +320,14 @@ export default function InventoryPage() {
                 )}
               >
                 <Wrench className="w-6 h-6" />
-                <span className="font-medium">Service</span>
-                <span className="text-xs text-muted-foreground">No inventory tracking</span>
+                <span className="font-medium">{t("service")}</span>
+                <span className="text-xs text-muted-foreground">{t("no_inventory")}</span>
               </button>
             </div>
 
             {/* Name */}
             <div className="mb-4">
-              <label className="block text-sm font-medium mb-1.5">Name</label>
+              <label className="block text-sm font-medium mb-1.5">{t("name")}</label>
               <input
                 type="text"
                 placeholder="e.g. iPhone 15 Pro"
@@ -338,14 +340,14 @@ export default function InventoryPage() {
 
             {/* Category */}
             <div className="mb-4">
-              <label className="block text-sm font-medium mb-1.5">Category (Optional)</label>
+              <label className="block text-sm font-medium mb-1.5">{t("category")} ({t("tin_optional").toLowerCase()})</label>
               <select
                 value={itemForm.categoryId}
                 onChange={(e) => setItemForm({...itemForm, categoryId: e.target.value})}
                 data-testid="select-item-category"
                 className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
-                <option value="">No Category</option>
+                <option value="">{t("all_categories")}</option>
                 {categories?.map((cat: any) => (
                   <option key={cat.id} value={cat.id}>{cat.name}</option>
                 ))}
@@ -355,7 +357,7 @@ export default function InventoryPage() {
             {/* Price and VAT */}
             <div className="grid grid-cols-2 gap-3 mb-4">
               <div>
-                <label className="block text-sm font-medium mb-1.5">Price (ETB)</label>
+                <label className="block text-sm font-medium mb-1.5">{t("price")} (ETB)</label>
                 <input
                   type="number"
                   placeholder="0.00"
@@ -366,16 +368,16 @@ export default function InventoryPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1.5">VAT Rate</label>
+                <label className="block text-sm font-medium mb-1.5">{t("vat_rate")}</label>
                 <select
                   value={itemForm.vatRate}
                   onChange={(e) => setItemForm({...itemForm, vatRate: e.target.value})}
                   className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20"
                 >
-                  <option value="0.15">15% (Standard)</option>
+                  <option value="0.15">15%</option>
                   <option value="0.10">10%</option>
                   <option value="0.05">5%</option>
-                  <option value="0">0% (Exempt)</option>
+                  <option value="0">0%</option>
                 </select>
               </div>
             </div>
@@ -383,7 +385,7 @@ export default function InventoryPage() {
             {/* Stock (only for products) */}
             {itemForm.type === "product" && (
               <div className="mb-6">
-                <label className="block text-sm font-medium mb-1.5">Initial Stock</label>
+                <label className="block text-sm font-medium mb-1.5">{t("initial_stock")}</label>
                 <input
                   type="number"
                   placeholder="1"
@@ -401,10 +403,10 @@ export default function InventoryPage() {
               data-testid="button-save-item"
               className="w-full py-4 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/25 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
             >
-              {isCreatingItem ? "Creating..." : (
+              {isCreatingItem ? t("processing") : (
                 <>
                   <Plus className="w-5 h-5" />
-                  Add {itemForm.type === "product" ? "Product" : "Service"}
+                  {t("add")} {itemForm.type === "product" ? t("product") : t("service")}
                 </>
               )}
             </button>
@@ -422,7 +424,7 @@ export default function InventoryPage() {
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-xl font-bold font-display flex items-center gap-2">
                 <Tag className="w-5 h-5 text-primary" />
-                New Category
+                {t("new_category")}
               </h2>
               <button onClick={() => setShowCategoryModal(false)} className="p-2 hover:bg-secondary rounded-full">
                 <X className="w-5 h-5" />
@@ -430,7 +432,7 @@ export default function InventoryPage() {
             </div>
 
             <div className="mb-4">
-              <label className="block text-sm font-medium mb-1.5">Category Name</label>
+              <label className="block text-sm font-medium mb-1.5">{t("category_name")}</label>
               <input
                 type="text"
                 placeholder="e.g. Electronics, Beverages..."
@@ -442,7 +444,7 @@ export default function InventoryPage() {
             </div>
 
             <div className="mb-6">
-              <label className="block text-sm font-medium mb-2">Color</label>
+              <label className="block text-sm font-medium mb-2">{t("color")}</label>
               <div className="flex gap-2 flex-wrap">
                 {categoryColors.map((color) => (
                   <button
@@ -464,10 +466,10 @@ export default function InventoryPage() {
               data-testid="button-save-category"
               className="w-full py-4 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/25 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
             >
-              {isCreatingCat ? "Creating..." : (
+              {isCreatingCat ? t("processing") : (
                 <>
                   <Plus className="w-5 h-5" />
-                  Create Category
+                  {t("create_category")}
                 </>
               )}
             </button>
@@ -475,7 +477,7 @@ export default function InventoryPage() {
             {/* Existing Categories */}
             {categories && categories.length > 0 && (
               <div className="mt-6 pt-6 border-t border-border">
-                <h3 className="text-sm font-medium text-muted-foreground mb-3">Existing Categories</h3>
+                <h3 className="text-sm font-medium text-muted-foreground mb-3">{t("existing_categories")}</h3>
                 <div className="space-y-2">
                   {categories.map((cat: any) => (
                     <div key={cat.id} className="flex items-center justify-between p-2 bg-secondary/30 rounded-lg">

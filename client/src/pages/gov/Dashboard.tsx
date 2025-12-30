@@ -3,12 +3,12 @@ import { BottomNav } from "@/components/BottomNav";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { 
   Building2, 
   Receipt, 
   TrendingUp, 
   DollarSign,
-  Users,
   Calendar,
   ArrowUpRight,
   ArrowDownRight,
@@ -45,6 +45,7 @@ function formatCompactCurrency(amount: number): string {
 }
 
 export default function GovDashboardPage() {
+  const { t } = useLanguage();
   const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/gov/stats"],
   });
@@ -63,61 +64,61 @@ export default function GovDashboardPage() {
 
   const statCards = [
     {
-      title: "Total VAT Collected",
+      titleKey: "total_vat_collected",
       value: formatCurrency(stats?.totalVatCollected || 0),
       icon: DollarSign,
       trend: "+12.5%",
       trendUp: true,
-      description: "All-time VAT revenue",
+      descKey: "alltime_vat_revenue",
       color: "bg-primary/10 text-primary",
     },
     {
-      title: "Registered Merchants",
+      titleKey: "registered_merchants",
       value: stats?.totalMerchants || 0,
       icon: Building2,
-      trend: `${stats?.activeMerchants || 0} active`,
+      trend: `${stats?.activeMerchants || 0} ${t("active")}`,
       trendUp: true,
-      description: "VAT-registered businesses",
+      descKey: "vat_registered_businesses",
       color: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
     },
     {
-      title: "Total Transactions",
+      titleKey: "total_transactions",
       value: stats?.totalSales?.toLocaleString() || 0,
       icon: Receipt,
       trend: "+8.2%",
       trendUp: true,
-      description: "Completed sales",
+      descKey: "completed_sales",
       color: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
     },
     {
-      title: "Total Revenue",
+      titleKey: "total_revenue",
       value: formatCompactCurrency(stats?.totalRevenue || 0),
       icon: TrendingUp,
       trend: "+15.3%",
       trendUp: true,
-      description: "Gross merchant sales",
+      descKey: "gross_merchant_sales",
       color: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
     },
   ];
 
   const todayCards = [
     {
-      title: "Today's Sales",
+      titleKey: "todays_sales",
       value: stats?.todaySales || 0,
       icon: Calendar,
-      description: "Transactions today",
+      descKey: "transactions_today",
     },
     {
-      title: "Today's Revenue",
+      titleKey: "todays_revenue",
       value: formatCurrency(stats?.todayRevenue || 0),
       icon: TrendingUp,
-      description: "Revenue today",
+      descKey: "revenue_today",
     },
     {
-      title: "Today's VAT",
+      titleKey: "todays_vat",
       value: formatCurrency(stats?.todayVat || 0),
       icon: DollarSign,
-      description: "VAT collected today",
+      descKey: "vat_collected_today",
     },
   ];
 
@@ -128,9 +129,9 @@ export default function GovDashboardPage() {
       <main className="flex-1 md:ml-64 p-4 md:p-8 pb-20 md:pb-8 overflow-y-auto">
         <header className="mb-8">
           <h1 className="text-3xl font-display font-bold text-foreground" data-testid="text-dashboard-title">
-            Government Dashboard
+            {t("gov_dashboard")}
           </h1>
-          <p className="text-muted-foreground">Overview of VAT collection and merchant activity.</p>
+          <p className="text-muted-foreground">{t("gov_overview")}</p>
         </header>
 
         {/* Main Stats Cards */}
@@ -140,7 +141,7 @@ export default function GovDashboardPage() {
               <CardContent className="p-6">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex-1">
-                    <p className="text-sm text-muted-foreground mb-1">{stat.title}</p>
+                    <p className="text-sm text-muted-foreground mb-1">{t(stat.titleKey)}</p>
                     <p className="text-2xl font-bold text-foreground">{stat.value}</p>
                     <div className="flex items-center gap-2 mt-2">
                       <Badge variant="secondary" className="text-xs">
@@ -172,7 +173,7 @@ export default function GovDashboardPage() {
                     <stat.icon className="w-4 h-4 text-muted-foreground" />
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">{stat.title}</p>
+                    <p className="text-xs text-muted-foreground">{t(stat.titleKey)}</p>
                     <p className="text-lg font-semibold">{stat.value}</p>
                   </div>
                 </div>
@@ -186,7 +187,7 @@ export default function GovDashboardPage() {
           {/* Monthly Revenue & VAT Chart */}
           <Card data-testid="card-monthly-chart">
             <CardHeader className="pb-2">
-              <CardTitle className="text-lg">Monthly VAT Collection</CardTitle>
+              <CardTitle className="text-lg">{t("monthly_vat_collection")}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="h-[300px]">
@@ -206,7 +207,7 @@ export default function GovDashboardPage() {
                         borderRadius: '8px'
                       }}
                     />
-                    <Bar dataKey="vat" name="VAT Collected" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="vat" name="VAT" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -216,7 +217,7 @@ export default function GovDashboardPage() {
           {/* Revenue Trend */}
           <Card data-testid="card-revenue-chart">
             <CardHeader className="pb-2">
-              <CardTitle className="text-lg">Revenue Trend</CardTitle>
+              <CardTitle className="text-lg">{t("revenue_trend")}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="h-[300px]">
@@ -256,12 +257,12 @@ export default function GovDashboardPage() {
           {/* Top Merchants by VAT */}
           <Card data-testid="card-top-merchants">
             <CardHeader className="pb-2">
-              <CardTitle className="text-lg">Top Merchants by VAT</CardTitle>
+              <CardTitle className="text-lg">{t("top_merchants_by_vat")}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
                 {(stats?.topMerchants || []).length === 0 ? (
-                  <p className="text-muted-foreground text-sm text-center py-4">No merchant data yet</p>
+                  <p className="text-muted-foreground text-sm text-center py-4">{t("no_merchant_data")}</p>
                 ) : (
                   stats?.topMerchants.map((merchant, index) => (
                     <div key={merchant.merchantId} className="flex items-center justify-between gap-4">
@@ -272,7 +273,7 @@ export default function GovDashboardPage() {
                         <div>
                           <p className="font-medium text-sm">{merchant.name}</p>
                           <p className="text-xs text-muted-foreground">
-                            {formatCurrency(merchant.totalSales)} in sales
+                            {formatCurrency(merchant.totalSales)}
                           </p>
                         </div>
                       </div>
@@ -289,12 +290,12 @@ export default function GovDashboardPage() {
           {/* Recent Transactions */}
           <Card data-testid="card-recent-sales">
             <CardHeader className="pb-2">
-              <CardTitle className="text-lg">Recent Transactions</CardTitle>
+              <CardTitle className="text-lg">{t("recent_transactions")}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
                 {(stats?.recentSales || []).length === 0 ? (
-                  <p className="text-muted-foreground text-sm text-center py-4">No transactions yet</p>
+                  <p className="text-muted-foreground text-sm text-center py-4">{t("no_transactions")}</p>
                 ) : (
                   stats?.recentSales.slice(0, 5).map((sale: any) => (
                     <div key={sale.id} className="flex items-center justify-between gap-4 py-2 border-b border-border last:border-0">

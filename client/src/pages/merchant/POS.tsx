@@ -7,6 +7,7 @@ import { Search, ShoppingCart, CreditCard, Banknote, Plus, Minus, X, Check, Zap,
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface CartItem {
   itemId: number;
@@ -34,6 +35,7 @@ const defaultQuickItem: QuickItemForm = {
 
 export default function POSPage() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const merchantId = 1;
   const { data: items, isLoading } = useItems(merchantId);
   const { mutate: createSale, isPending } = useCreateSale();
@@ -93,7 +95,7 @@ export default function POSPage() {
   const handleCheckout = () => {
     if (cart.length === 0) return;
     if (paymentMethod === "chapa") {
-      toast({ title: "Processing Chapa Payment", description: "Redirecting to payment gateway..." });
+      toast({ title: t("processing"), description: t("redirecting_chapa") });
     }
     processSale();
   };
@@ -114,20 +116,18 @@ export default function POSPage() {
       }))
     }, {
       onSuccess: (data: any) => {
-        // If Chapa payment, redirect to checkout page
         if (data.paymentUrl) {
           toast({
-            title: "Redirecting to Chapa",
-            description: "Opening payment page...",
+            title: t("redirecting_chapa"),
+            description: t("opening_payment"),
           });
           window.location.href = data.paymentUrl;
           return;
         }
         
-        // Cash payment - show success immediately
         toast({
-          title: "Payment Successful",
-          description: `Receipt #${data.receiptNo} generated.${customerPhone ? " SMS receipt sent." : ""}`,
+          title: t("payment_successful"),
+          description: `${t("receipt_generated")}${customerPhone ? " " + t("sms_receipt_sent") : ""}`,
         });
         setCart([]);
         setCustomerPhone("");
@@ -140,7 +140,7 @@ export default function POSPage() {
 
   const handleQuickCreate = () => {
     if (!quickItem.name.trim() || !quickItem.price) {
-      toast({ title: "Error", description: "Name and price are required", variant: "destructive" });
+      toast({ title: t("error"), description: `${t("name")} ${t("price")}`, variant: "destructive" });
       return;
     }
 
@@ -160,7 +160,7 @@ export default function POSPage() {
         }
         setQuickItem(defaultQuickItem);
         setShowQuickAdd(false);
-        toast({ title: "Item Created", description: `${newItem.name} added to inventory` });
+        toast({ title: t("success"), description: `${newItem.name}` });
       }
     });
   };
@@ -171,7 +171,7 @@ export default function POSPage() {
         {cart.length === 0 ? (
           <div className="h-40 flex flex-col items-center justify-center text-muted-foreground opacity-50">
             <ShoppingCart className="w-12 h-12 mb-3" />
-            <p>Cart is empty</p>
+            <p>{t("cart_empty")}</p>
           </div>
         ) : (
           cart.map((item) => (
@@ -200,15 +200,15 @@ export default function POSPage() {
       <div className="p-4 md:p-6 bg-secondary/30 border-t border-border space-y-4">
         <div className="space-y-2 text-sm">
           <div className="flex justify-between text-muted-foreground">
-            <span>Subtotal</span>
+            <span>{t("subtotal")}</span>
             <span>{subtotal.toLocaleString()}</span>
           </div>
           <div className="flex justify-between text-muted-foreground">
-            <span>VAT (15%)</span>
+            <span>{t("vat")} (15%)</span>
             <span>{vatTotal.toLocaleString()}</span>
           </div>
           <div className="flex justify-between text-lg font-bold text-foreground pt-2 border-t border-border">
-            <span>Total</span>
+            <span>{t("total")}</span>
             <span>ETB {total.toLocaleString()}</span>
           </div>
         </div>
@@ -218,7 +218,7 @@ export default function POSPage() {
           onClick={() => setShowPaymentModal(true)}
           className="w-full py-4 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/25 disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95"
         >
-          Charge ETB {total.toLocaleString()}
+          {t("charge")} ETB {total.toLocaleString()}
         </button>
       </div>
     </>
@@ -233,7 +233,7 @@ export default function POSPage() {
         {/* Header */}
         <header className="px-4 md:px-8 py-4 md:py-6 border-b border-border bg-background/80 backdrop-blur-md z-10 sticky top-0">
           <div className="flex justify-between items-center gap-2 mb-4">
-            <h1 className="text-xl md:text-2xl font-display font-bold">New Sale</h1>
+            <h1 className="text-xl md:text-2xl font-display font-bold">{t("new_sale")}</h1>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setShowQuickAdd(true)}
@@ -241,7 +241,7 @@ export default function POSPage() {
                 className="flex items-center gap-1.5 px-3 py-2 bg-primary/10 text-primary hover:bg-primary/20 rounded-xl text-sm font-medium transition-all active:scale-95"
               >
                 <Zap className="w-4 h-4" />
-                <span className="hidden sm:inline">Quick Add</span>
+                <span className="hidden sm:inline">{t("quick_add")}</span>
               </button>
               <div className="hidden md:block text-sm text-muted-foreground">
                 {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
@@ -253,7 +253,7 @@ export default function POSPage() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
               <input 
-                placeholder="Search items..." 
+                placeholder={t("search_items")} 
                 className="w-full pl-10 pr-4 py-2.5 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -274,7 +274,7 @@ export default function POSPage() {
                       : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   )}
                 >
-                  {cat}
+                  {cat === "all" ? t("all") : cat}
                 </button>
               ))}
             </div>
@@ -319,13 +319,13 @@ export default function POSPage() {
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-display font-bold flex items-center gap-2">
               <ShoppingCart className="w-5 h-5" />
-              Current Order
+              {t("current_order")}
             </h2>
             <button 
               onClick={() => setCart([])}
               className="text-xs text-destructive hover:bg-destructive/10 px-2 py-1 rounded transition-colors"
             >
-              Clear
+              {t("clear")}
             </button>
           </div>
         </div>
@@ -355,7 +355,7 @@ export default function POSPage() {
             <div className="p-4 border-b border-border flex items-center justify-between">
               <h2 className="text-lg font-display font-bold flex items-center gap-2">
                 <ShoppingCart className="w-5 h-5" />
-                Your Order ({cartCount})
+                {t("your_order")} ({cartCount})
               </h2>
               <button onClick={() => setShowMobileCart(false)} className="p-2 hover:bg-secondary rounded-full">
                 <X className="w-5 h-5" />
@@ -371,7 +371,7 @@ export default function POSPage() {
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end md:items-center justify-center animate-fade-in">
           <div className="bg-card w-full md:max-w-md rounded-t-3xl md:rounded-3xl p-6 md:p-8 shadow-2xl border-t md:border border-border animate-slide-up md:animate-enter">
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl md:text-2xl font-bold font-display">Customer & Payment</h2>
+              <h2 className="text-xl md:text-2xl font-bold font-display">{t("customer_payment")}</h2>
               <button onClick={() => setShowPaymentModal(false)} className="p-2 hover:bg-secondary rounded-full">
                 <X className="w-5 h-5" />
               </button>
@@ -380,7 +380,7 @@ export default function POSPage() {
             {/* Customer Info */}
             <div className="space-y-3 mb-6">
               <div>
-                <label className="block text-sm font-medium mb-1.5">Phone Number (for SMS receipt)</label>
+                <label className="block text-sm font-medium mb-1.5">{t("phone_sms_receipt")}</label>
                 <input
                   type="tel"
                   placeholder="0912345678 or +251912345678"
@@ -391,10 +391,10 @@ export default function POSPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1.5">TIN (optional)</label>
+                <label className="block text-sm font-medium mb-1.5">{t("tin_optional")}</label>
                 <input
                   type="text"
-                  placeholder="Customer Tax ID"
+                  placeholder={t("customer_tax_id")}
                   value={customerTin}
                   onChange={(e) => setCustomerTin(e.target.value)}
                   data-testid="input-customer-tin"
@@ -415,7 +415,7 @@ export default function POSPage() {
                 )}
               >
                 <Banknote className="w-6 h-6 md:w-8 md:h-8" />
-                <span className="font-bold text-sm md:text-base">Cash</span>
+                <span className="font-bold text-sm md:text-base">{t("cash")}</span>
               </button>
               
               <button
@@ -434,7 +434,7 @@ export default function POSPage() {
             </div>
 
             <div className="bg-secondary/50 rounded-xl p-4 mb-6 md:mb-8 text-center">
-              <p className="text-sm text-muted-foreground mb-1">Total Amount Due</p>
+              <p className="text-sm text-muted-foreground mb-1">{t("total")}</p>
               <p className="text-2xl md:text-3xl font-bold font-display">ETB {total.toLocaleString()}</p>
             </div>
 
@@ -445,11 +445,11 @@ export default function POSPage() {
               className="w-full py-4 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/25 flex items-center justify-center gap-2 transition-all active:scale-95"
             >
               {isPending ? (
-                <>Processing...</>
+                <>{t("processing")}</>
               ) : (
                 <>
                   <Check className="w-5 h-5" />
-                  Confirm Payment
+                  {t("confirm_payment")}
                 </>
               )}
             </button>
@@ -467,7 +467,7 @@ export default function POSPage() {
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-xl md:text-2xl font-bold font-display flex items-center gap-2">
                 <Zap className="w-5 h-5 text-primary" />
-                Quick Add Item
+                {t("quick_add_item")}
               </h2>
               <button onClick={() => setShowQuickAdd(false)} className="p-2 hover:bg-secondary rounded-full">
                 <X className="w-5 h-5" />
@@ -488,7 +488,7 @@ export default function POSPage() {
                 )}
               >
                 <Package className="w-5 h-5" />
-                <span className="font-medium">Product</span>
+                <span className="font-medium">{t("product")}</span>
               </button>
               <button
                 type="button"
@@ -502,13 +502,13 @@ export default function POSPage() {
                 )}
               >
                 <Wrench className="w-5 h-5" />
-                <span className="font-medium">Service</span>
+                <span className="font-medium">{t("service")}</span>
               </button>
             </div>
 
             {/* Name */}
             <div className="mb-4">
-              <label className="block text-sm font-medium mb-1.5">Name</label>
+              <label className="block text-sm font-medium mb-1.5">{t("name")}</label>
               <input
                 type="text"
                 placeholder="e.g. Espresso Coffee"
@@ -522,7 +522,7 @@ export default function POSPage() {
             {/* Price and VAT */}
             <div className="grid grid-cols-2 gap-3 mb-4">
               <div>
-                <label className="block text-sm font-medium mb-1.5">Price (ETB)</label>
+                <label className="block text-sm font-medium mb-1.5">{t("price")} (ETB)</label>
                 <input
                   type="number"
                   placeholder="0.00"
@@ -533,25 +533,25 @@ export default function POSPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1.5">VAT Rate</label>
+                <label className="block text-sm font-medium mb-1.5">{t("vat_rate")}</label>
                 <select
                   value={quickItem.vatRate}
                   onChange={(e) => setQuickItem({...quickItem, vatRate: e.target.value})}
                   data-testid="select-quick-vat"
                   className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20"
                 >
-                  <option value="0.15">15% (Standard)</option>
+                  <option value="0.15">15%</option>
                   <option value="0.10">10%</option>
                   <option value="0.05">5%</option>
-                  <option value="0">0% (Exempt)</option>
+                  <option value="0">0%</option>
                 </select>
               </div>
             </div>
 
             {/* Stock (only for products) */}
             {quickItem.type === "product" && (
-              <div className="mb-5">
-                <label className="block text-sm font-medium mb-1.5">Initial Stock</label>
+              <div className="mb-6">
+                <label className="block text-sm font-medium mb-1.5">{t("initial_stock")}</label>
                 <input
                   type="number"
                   placeholder="1"
@@ -563,36 +563,23 @@ export default function POSPage() {
               </div>
             )}
 
-            {/* Add to cart toggle */}
-            <label className="flex items-center gap-3 mb-6 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={addToCartAfterCreate}
-                onChange={(e) => setAddToCartAfterCreate(e.target.checked)}
-                className="w-5 h-5 rounded border-border text-primary focus:ring-primary/20"
-              />
-              <span className="text-sm">Add to cart immediately</span>
-            </label>
-
             <button
               onClick={handleQuickCreate}
               disabled={isCreatingItem || !quickItem.name.trim() || !quickItem.price}
-              data-testid="button-create-item"
-              className="w-full py-4 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/25 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+              data-testid="button-quick-save"
+              className="w-full py-4 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/25 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
             >
-              {isCreatingItem ? (
-                <>Creating...</>
-              ) : (
+              {isCreatingItem ? t("processing") : (
                 <>
                   <Plus className="w-5 h-5" />
-                  Create & {addToCartAfterCreate ? "Add to Cart" : "Save"}
+                  {t("add")} {quickItem.type === "product" ? t("product") : t("service")}
                 </>
               )}
             </button>
           </div>
         </div>
       )}
-      
+
       <BottomNav role="merchant" />
     </div>
   );
