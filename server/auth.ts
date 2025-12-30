@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { db } from "./db";
 import { users } from "@shared/schema";
 import { eq } from "drizzle-orm";
+import { sendMerchantCredentialsSMS } from "./services/twilio";
 
 export function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
@@ -183,6 +184,21 @@ export function registerAuthRoutes(app: Express): void {
         merchantId: merchantId || null,
         role: role || "merchant_cashier",
       });
+
+      // Send SMS with login credentials if phone is provided
+      if (phone) {
+        const protocol = req.protocol;
+        const host = req.get("host");
+        const loginUrl = `${protocol}://${host}`;
+        
+        try {
+          await sendMerchantCredentialsSMS(phone, email.toLowerCase(), password, loginUrl);
+          console.log(`Credentials SMS sent to ${phone} for ${email}`);
+        } catch (smsError) {
+          console.error("Failed to send credentials SMS:", smsError);
+          // Don't fail the request if SMS fails
+        }
+      }
 
       const { password: _, ...safeUser } = user;
       res.status(201).json(safeUser);

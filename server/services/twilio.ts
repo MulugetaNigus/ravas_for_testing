@@ -78,3 +78,20 @@ export async function sendWelcomeSMS(phone: string, businessName: string, tempPa
     throw error;
   }
 }
+
+export async function sendMerchantCredentialsSMS(
+  phone: string,
+  email: string,
+  password: string,
+  loginUrl: string
+): Promise<void> {
+  const message = `RAVAS Merchant Account Created!\n\nLogin URL: ${loginUrl}\nEmail: ${email}\nPassword: ${password}\n\nPlease login and change your password.`;
+  
+  try {
+    await sendSMS(phone, message);
+    console.log(`Credentials SMS sent to ${phone}`);
+  } catch (error) {
+    console.error("Failed to send credentials SMS:", error);
+    throw error;
+  }
+}
