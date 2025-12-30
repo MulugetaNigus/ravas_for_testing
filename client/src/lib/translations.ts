@@ -1,6 +1,7 @@
-export type Language = "om" | "am" | "ti" | "so";
+export type Language = "en" | "om" | "am" | "ti" | "so";
 
 export const languageNames: Record<Language, string> = {
+  en: "English",
   om: "Afan Oromo",
   am: "Amharic",
   ti: "Tigrigna",
@@ -8,6 +9,151 @@ export const languageNames: Record<Language, string> = {
 };
 
 export const translations: Record<Language, Record<string, string>> = {
+  en: {
+    // Common
+    "loading": "Loading...",
+    "cancel": "Cancel",
+    "save": "Save",
+    "submit": "Submit",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "edit": "Edit",
+    "add": "Add",
+    "search": "Search",
+    "all": "All",
+    "active": "Active",
+    "status": "Status",
+    "actions": "Actions",
+    "yes": "Yes",
+    "no": "No",
+    "close": "Close",
+    "clear": "Clear",
+    "error": "Error",
+    "success": "Success",
+    "processing": "Processing...",
+    "welcome_back": "Welcome back",
+    "system_online": "System Online",
+    
+    // Auth
+    "login": "Login",
+    "logout": "Sign Out",
+    "email": "Email",
+    "password": "Password",
+    "phone": "Phone",
+    
+    // Navigation - Gov
+    "gov_dashboard": "Government Dashboard",
+    "gov_overview": "VAT collection and merchant activity overview.",
+    "merchants": "Merchants",
+    "merchant_registry": "Merchant Registry",
+    "manage_merchants": "Manage licensed businesses and tax compliance.",
+    "users": "Users",
+    "reports": "Reports",
+    "audit": "Audit",
+    
+    // Navigation - Merchant
+    "dashboard": "Dashboard",
+    "pos": "Point of Sale",
+    "new_sale": "New Sale",
+    "inventory": "Inventory",
+    "sales": "Sales",
+    "settings": "Settings",
+    
+    // Stats
+    "total_vat_collected": "Total VAT Collected",
+    "alltime_vat_revenue": "All-time VAT revenue",
+    "registered_merchants": "Registered Merchants",
+    "vat_registered_businesses": "VAT registered businesses",
+    "total_transactions": "Total Transactions",
+    "completed_sales": "Completed sales",
+    "total_revenue": "Total Revenue",
+    "gross_merchant_sales": "Gross merchant sales",
+    "todays_sales": "Today's Sales",
+    "transactions_today": "Transactions today",
+    "todays_revenue": "Today's Revenue",
+    "revenue_today": "Revenue today",
+    "todays_vat": "Today's VAT",
+    "vat_collected_today": "VAT collected today",
+    
+    // Charts
+    "monthly_vat_collection": "Monthly VAT Collection",
+    "revenue_trend": "Revenue Trend",
+    "top_merchants_by_vat": "Top Merchants by VAT",
+    "recent_transactions": "Recent Transactions",
+    "no_merchant_data": "No merchant data available",
+    "no_transactions": "No transactions yet",
+    "weekly_sales_overview": "Weekly Sales Overview",
+    "view_all_transactions": "View All Transactions",
+    
+    // Merchant Registry
+    "new_merchant": "New Merchant",
+    "search_tin_name": "Search by TIN or name...",
+    "business_details": "Business Details",
+    "tin_contact": "TIN / Contact",
+    "vat_rate": "VAT Rate",
+    "business_name": "Business Name",
+    "tin_number": "TIN Number",
+    "address": "Address",
+    "register_business": "Register Business",
+    "edit_business": "Edit Business",
+    "register_merchant": "Register Merchant",
+    "save_changes": "Save Changes",
+    "registering": "Registering...",
+    "saving": "Saving...",
+    
+    // POS
+    "search_items": "Search items...",
+    "cart_empty": "Cart is empty",
+    "current_order": "Current Order",
+    "your_order": "Your Order",
+    "subtotal": "Subtotal",
+    "vat": "VAT",
+    "total": "Total",
+    "charge": "Charge",
+    "customer_payment": "Customer & Payment",
+    "phone_sms_receipt": "Phone Number (for SMS receipt)",
+    "tin_optional": "TIN (Optional)",
+    "customer_tax_id": "Customer Tax ID",
+    "cash": "Cash",
+    "confirm_payment": "Confirm Payment",
+    "quick_add": "Quick Add",
+    "quick_add_item": "Quick Add Item",
+    "product": "Product",
+    "service": "Service",
+    "name": "Name",
+    "price": "Price",
+    "initial_stock": "Initial Stock",
+    "add_to_cart": "Add to Cart",
+    
+    // Inventory
+    "manage_inventory": "Manage your products, services and categories",
+    "category": "Category",
+    "add_item": "Add Item",
+    "add_category": "Add Category",
+    "search_inventory": "Search inventory...",
+    "products": "Products",
+    "services": "Services",
+    "all_categories": "All Categories",
+    "no_items_found": "No items found",
+    "add_first_item": "Add your first product or service",
+    "add_new_item": "Add New Item",
+    "physical_goods": "Physical goods with inventory",
+    "no_inventory": "No inventory tracking",
+    "new_category": "New Category",
+    "category_name": "Category Name",
+    "color": "Color",
+    "create_category": "Create Category",
+    "existing_categories": "Existing Categories",
+    "stock": "Stock",
+    
+    // Payment
+    "payment_successful": "Payment Successful",
+    "receipt_generated": "Receipt generated.",
+    "sms_receipt_sent": "SMS receipt sent.",
+    "redirecting_chapa": "Redirecting to Chapa",
+    "opening_payment": "Opening payment page...",
+  },
+  
   om: {
     // Common
     "loading": "Fe'aa jira...",

@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 const languages: { code: Language; name: string; nativeName: string }[] = [
+  { code: "en", name: "English", nativeName: "English" },
   { code: "om", name: "Afan Oromo", nativeName: "Afaan Oromoo" },
   { code: "am", name: "Amharic", nativeName: "አማርኛ" },
   { code: "ti", name: "Tigrigna", nativeName: "ትግርኛ" },

@@ -13,9 +13,9 @@ const LanguageContext = createContext<LanguageContextType | null>(null);
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguage] = useState<Language>(() => {
     if (typeof window !== "undefined") {
-      return (localStorage.getItem("ravas_language") as Language) || "om";
+      return (localStorage.getItem("ravas_language") as Language) || "en";
     }
-    return "om";
+    return "en";
   });
 
   useEffect(() => {
