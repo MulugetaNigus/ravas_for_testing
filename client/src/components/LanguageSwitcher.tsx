@@ -35,7 +35,7 @@ export function LanguageSwitcher() {
           <span className="hidden sm:inline">{currentLang?.nativeName || "Language"}</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
+      <DropdownMenuContent align="end" className="w-48 z-50" sideOffset={8}>
         {languages.map((lang) => (
           <DropdownMenuItem
             key={lang.code}
