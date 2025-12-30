@@ -88,6 +88,17 @@ export interface IStorage {
   // Subscription Payments
   createSubscriptionPayment(payment: InsertSubscriptionPayment): Promise<SubscriptionPayment>;
   getSubscriptionPayments(merchantId?: number): Promise<SubscriptionPayment[]>;
+
+  // Government Reports - VAT Lookup
+  getMerchantVatSummary(query: { phone?: string; tin?: string; startDate?: Date; endDate?: Date }): Promise<{
+    merchant: Merchant | null;
+    totalVatCollected: number;
+    totalPurchases: number;
+    totalSales: number;
+    balance: number;
+    balanceType: "surplus" | "deficit" | "neutral";
+    salesCount: number;
+  } | null>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -484,6 +495,74 @@ export class DatabaseStorage implements IStorage {
         .orderBy(desc(subscriptionPayments.createdAt));
     }
     return await db.select().from(subscriptionPayments).orderBy(desc(subscriptionPayments.createdAt));
+  }
+
+  async getMerchantVatSummary(query: { phone?: string; tin?: string; startDate?: Date; endDate?: Date }): Promise<{
+    merchant: Merchant | null;
+    totalVatCollected: number;
+    totalPurchases: number;
+    totalSales: number;
+    balance: number;
+    balanceType: "surplus" | "deficit" | "neutral";
+    salesCount: number;
+  } | null> {
+    // Find merchant by phone or TIN
+    let merchant: Merchant | undefined;
+    
+    if (query.tin) {
+      [merchant] = await db.select().from(merchants).where(eq(merchants.tin, query.tin));
+    } else if (query.phone) {
+      [merchant] = await db.select().from(merchants).where(eq(merchants.phone, query.phone));
+    }
+    
+    if (!merchant) {
+      return null;
+    }
+
+    // Build sales query conditions
+    const conditions: SQL[] = [eq(sales.merchantId, merchant.id)];
+    
+    if (query.startDate) {
+      conditions.push(gte(sales.createdAt, query.startDate));
+    }
+    if (query.endDate) {
+      conditions.push(lte(sales.createdAt, query.endDate));
+    }
+
+    // Get sales summary for the merchant within date range
+    const merchantSales = await db.select().from(sales).where(and(...conditions));
+    
+    let totalVatCollected = 0;
+    let totalPurchases = 0; // subtotal before VAT
+    let totalSales = 0; // total including VAT
+    
+    for (const sale of merchantSales) {
+      totalVatCollected += Number(sale.vatTotal || 0);
+      totalPurchases += Number(sale.subtotal || 0);
+      totalSales += Number(sale.total || 0);
+    }
+    
+    // Balance analysis: income (total sales) vs expense (purchases/costs)
+    // For merchants, "income" = total revenue, "expense" = cost of goods (subtotal to government represents VAT obligation)
+    // A positive balance means they collected more VAT than expected, deficit means issues
+    const balance = totalSales - totalPurchases; // This is essentially the VAT collected
+    let balanceType: "surplus" | "deficit" | "neutral" = "neutral";
+    
+    if (balance > 0) {
+      balanceType = "surplus"; // Income exceeds base cost (VAT added)
+    } else if (balance < 0) {
+      balanceType = "deficit";
+    }
+    
+    return {
+      merchant,
+      totalVatCollected,
+      totalPurchases,
+      totalSales,
+      balance,
+      balanceType,
+      salesCount: merchantSales.length,
+    };
   }
 }
 

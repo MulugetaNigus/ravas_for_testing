@@ -701,6 +701,60 @@ export async function registerRoutes(
     }
   });
 
+  // === Government Reports - VAT Lookup ===
+  const vatLookupSchema = z.object({
+    phone: z.string().optional(),
+    tin: z.string().optional(),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)").optional(),
+    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)").optional(),
+  }).refine(data => data.phone || data.tin, {
+    message: "Please provide either phone number or TIN",
+  });
+
+  app.get("/api/gov/vat-lookup", isAuthenticated, async (req, res) => {
+    try {
+      const userRole = (req.session as any)?.userRole;
+      if (userRole !== "gov_admin") {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const parseResult = vatLookupSchema.safeParse(req.query);
+      if (!parseResult.success) {
+        return res.status(400).json({ message: parseResult.error.errors[0].message });
+      }
+
+      const { phone, tin, startDate, endDate } = parseResult.data;
+      const query: { phone?: string; tin?: string; startDate?: Date; endDate?: Date } = {};
+      
+      if (phone) query.phone = phone.trim();
+      if (tin) query.tin = tin.trim();
+      
+      if (startDate) {
+        const start = new Date(startDate + "T00:00:00.000Z");
+        if (!isNaN(start.getTime())) {
+          query.startDate = start;
+        }
+      }
+      if (endDate) {
+        const end = new Date(endDate + "T23:59:59.999Z");
+        if (!isNaN(end.getTime())) {
+          query.endDate = end;
+        }
+      }
+
+      const result = await storage.getMerchantVatSummary(query);
+      
+      if (!result) {
+        return res.status(404).json({ message: "No merchant found with the provided details" });
+      }
+
+      res.json(result);
+    } catch (err) {
+      console.error("VAT lookup error:", err);
+      res.status(500).json({ message: "Failed to lookup VAT information" });
+    }
+  });
+
   // === Platform Owner Admin ===
   app.get("/api/platform/stats", isAuthenticated, async (req, res) => {
     try {
