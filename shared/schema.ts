@@ -98,13 +98,18 @@ export const receiptDocuments = pgTable("receipt_documents", {
 export const auditLogs = pgTable("audit_logs", {
   id: serial("id").primaryKey(),
   actorId: text("actor_id"), // users.id
+  actorName: text("actor_name"),
   merchantId: integer("merchant_id"),
   action: text("action").notNull(),
+  category: text("category").notNull().default("general"), // sale, inventory, auth, approval, payment, system
   entityType: text("entity_type"),
   entityId: text("entity_id"),
   details: jsonb("details"),
   createdAt: timestamp("created_at").defaultNow(),
 });
+
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type InsertAuditLog = typeof auditLogs.$inferInsert;
 
 // === RELATIONS ===
 export const merchantsRelations = relations(merchants, ({ many }) => ({

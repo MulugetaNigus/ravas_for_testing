@@ -7,9 +7,10 @@ import {
   type Sale, type InsertSale,
   type SaleLine, type InsertSaleLine,
   type Payment, type InsertPayment,
-  type CreateSaleRequest
+  type CreateSaleRequest,
+  type AuditLog, type InsertAuditLog
 } from "@shared/schema";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, gte, lte, inArray, SQL, sql } from "drizzle-orm";
 
 export interface IStorage {
   // Merchants
@@ -56,7 +57,21 @@ export interface IStorage {
   }>;
   
   // Audits
-  logAudit(log: any): Promise<void>;
+  logAudit(log: InsertAuditLog): Promise<void>;
+  getAuditLogs(filters: {
+    merchantId?: number;
+    category?: string[];
+    startDate?: Date;
+    endDate?: Date;
+    limit?: number;
+    offset?: number;
+  }): Promise<AuditLog[]>;
+  getAuditLogCount(filters: {
+    merchantId?: number;
+    category?: string[];
+    startDate?: Date;
+    endDate?: Date;
+  }): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -196,8 +211,74 @@ export class DatabaseStorage implements IStorage {
     return sale;
   }
 
-  async logAudit(log: any): Promise<void> {
+  async logAudit(log: InsertAuditLog): Promise<void> {
     await db.insert(auditLogs).values(log);
+  }
+
+  async getAuditLogs(filters: {
+    merchantId?: number;
+    category?: string[];
+    startDate?: Date;
+    endDate?: Date;
+    limit?: number;
+    offset?: number;
+  }): Promise<AuditLog[]> {
+    const conditions: SQL[] = [];
+    
+    if (filters.merchantId !== undefined) {
+      conditions.push(eq(auditLogs.merchantId, filters.merchantId));
+    }
+    
+    if (filters.category && filters.category.length > 0) {
+      conditions.push(inArray(auditLogs.category, filters.category));
+    }
+    
+    if (filters.startDate) {
+      conditions.push(gte(auditLogs.createdAt, filters.startDate));
+    }
+    
+    if (filters.endDate) {
+      conditions.push(lte(auditLogs.createdAt, filters.endDate));
+    }
+    
+    const query = db.select().from(auditLogs)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(filters.limit || 100)
+      .offset(filters.offset || 0);
+    
+    return await query;
+  }
+
+  async getAuditLogCount(filters: {
+    merchantId?: number;
+    category?: string[];
+    startDate?: Date;
+    endDate?: Date;
+  }): Promise<number> {
+    const conditions: SQL[] = [];
+    
+    if (filters.merchantId !== undefined) {
+      conditions.push(eq(auditLogs.merchantId, filters.merchantId));
+    }
+    
+    if (filters.category && filters.category.length > 0) {
+      conditions.push(inArray(auditLogs.category, filters.category));
+    }
+    
+    if (filters.startDate) {
+      conditions.push(gte(auditLogs.createdAt, filters.startDate));
+    }
+    
+    if (filters.endDate) {
+      conditions.push(lte(auditLogs.createdAt, filters.endDate));
+    }
+    
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(auditLogs)
+      .where(conditions.length > 0 ? and(...conditions) : undefined);
+    
+    return Number(result[0]?.count || 0);
   }
 
   async getPaymentByTxRef(txRef: string): Promise<Payment | undefined> {
