@@ -4,7 +4,7 @@ import twilio from 'twilio';
 let connectionSettings: any;
 
 async function getCredentials() {
-  const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
+  const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME
   const xReplitToken = process.env.REPL_IDENTITY 
     ? 'repl ' + process.env.REPL_IDENTITY 
     : process.env.WEB_REPL_RENEWAL 
@@ -25,39 +25,22 @@ async function getCredentials() {
     }
   ).then(res => res.json()).then(data => data.items?.[0]);
 
-  console.log("Raw Twilio settings:", JSON.stringify(connectionSettings?.settings, null, 2));
-  
-  if (!connectionSettings?.settings) {
+  if (!connectionSettings || (!connectionSettings.settings.account_sid || !connectionSettings.settings.api_key || !connectionSettings.settings.api_key_secret)) {
     throw new Error('Twilio not connected');
   }
-  
-  const settings = connectionSettings.settings;
-  
-  // The Replit connector may use different field names
-  const accountSid = settings.account_sid || settings.accountSid;
-  const apiKey = settings.api_key || settings.apiKey;
-  const apiKeySecret = settings.api_key_secret || settings.apiKeySecret;
-  const phoneNumber = settings.phone_number || settings.phoneNumber;
-  
-  if (!accountSid || !apiKey || !apiKeySecret) {
-    throw new Error('Twilio credentials missing');
-  }
-  
-  return { accountSid, apiKey, apiKeySecret, phoneNumber };
+  return {
+    accountSid: connectionSettings.settings.account_sid,
+    apiKey: connectionSettings.settings.api_key,
+    apiKeySecret: connectionSettings.settings.api_key_secret,
+    phoneNumber: connectionSettings.settings.phone_number
+  };
 }
 
 export async function getTwilioClient() {
   const { accountSid, apiKey, apiKeySecret } = await getCredentials();
-  console.log("Twilio credentials:", { 
-    accountSid: accountSid?.substring(0, 5) + "...", 
-    apiKey: apiKey?.substring(0, 5) + "...",
-    hasSecret: !!apiKeySecret
+  return twilio(apiKey, apiKeySecret, {
+    accountSid: accountSid
   });
-  
-  // When using API Key authentication, pass apiKey as username, apiKeySecret as password
-  // and accountSid in the options
-  const client = twilio(apiKey, apiKeySecret, { accountSid });
-  return client;
 }
 
 export async function getTwilioFromPhoneNumber() {
@@ -84,15 +67,15 @@ export async function sendSMS(to: string, message: string): Promise<void> {
   const fromNumber = await getTwilioFromPhoneNumber();
   const formattedTo = formatPhoneNumber(to);
   
-  console.log(`Sending SMS via Twilio to ${formattedTo}`);
+  console.log(`Sending SMS via Twilio to ${formattedTo} from ${fromNumber}`);
   
-  await client.messages.create({
+  const result = await client.messages.create({
     body: message,
     from: fromNumber,
     to: formattedTo
   });
   
-  console.log(`SMS sent successfully to ${formattedTo}`);
+  console.log(`SMS sent successfully to ${formattedTo}, SID: ${result.sid}`);
 }
 
 export async function sendReceiptNotification(
