@@ -179,12 +179,21 @@ export default function AuthPage() {
 
           <div className="bg-secondary/50 rounded-xl p-6 text-center border border-border">
             <p className="text-sm text-muted-foreground mb-4">Have a receipt code?</p>
-            <a href="/verify" className="inline-block px-6 py-2 rounded-lg bg-white border border-border text-foreground text-sm font-medium hover:bg-gray-50 transition-colors dark:bg-background dark:hover:bg-accent">
+            <a href="/verify" className="inline-block px-6 py-2 rounded-lg bg-white border border-border text-foreground text-sm font-medium hover:bg-gray-50 transition-colors dark:bg-background dark:hover:bg-accent" data-testid="link-verify-receipt">
               Verify Receipt
             </a>
           </div>
+
+          <div className="mt-6 text-center">
+            <p className="text-sm text-muted-foreground">
+              New merchant?{" "}
+              <a href="/register" className="text-primary font-medium hover:underline" data-testid="link-register">
+                Register your business
+              </a>
+            </p>
+          </div>
           
-          <p className="mt-8 text-center text-xs text-muted-foreground">
+          <p className="mt-4 text-center text-xs text-muted-foreground">
             By continuing, you agree to our Terms of Service and Privacy Policy.
           </p>
         </div>

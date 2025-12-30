@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
-import { setupAuth, registerAuthRoutes, seedGovAdmin } from "./auth";
+import { setupAuth, registerAuthRoutes, seedGovAdmin, isAuthenticated } from "./auth";
 import * as chapa from "./services/chapa";
 import * as twilioSms from "./services/twilio";
 
@@ -267,16 +267,32 @@ export async function registerRoutes(
   });
 
   // === Merchant Self-Registration ===
+  const registrationSchema = z.object({
+    businessName: z.string().min(1, "Business name is required"),
+    tin: z.string().min(1, "TIN is required"),
+    phone: z.string().min(1, "Phone is required"),
+    email: z.string().email().optional().or(z.literal("")),
+    address: z.string().optional(),
+    city: z.string().optional(),
+    region: z.string().optional(),
+    subscriptionTier: z.enum(["small", "medium", "large"]).default("small"),
+    ownerFirstName: z.string().optional(),
+    ownerLastName: z.string().optional(),
+    ownerEmail: z.string().email("Valid owner email is required"),
+    ownerPassword: z.string().min(6, "Password must be at least 6 characters"),
+  });
+
   app.post("/api/merchant/register", async (req, res) => {
     try {
+      const validated = registrationSchema.safeParse(req.body);
+      if (!validated.success) {
+        return res.status(400).json({ message: validated.error.errors[0].message });
+      }
+
       const { 
         businessName, tin, phone, email, address, city, region,
         subscriptionTier, ownerFirstName, ownerLastName, ownerEmail, ownerPassword 
-      } = req.body;
-
-      if (!businessName || !tin || !phone || !ownerEmail || !ownerPassword) {
-        return res.status(400).json({ message: "Missing required fields" });
-      }
+      } = validated.data;
 
       // Check if TIN already exists
       const existingMerchants = await storage.getMerchants();
@@ -284,9 +300,16 @@ export async function registerRoutes(
         return res.status(400).json({ message: "TIN already registered" });
       }
 
+      // Check if email already exists before creating anything
+      const { createUser, getUserByEmail } = await import("./auth");
+      const existingUser = await getUserByEmail(ownerEmail.toLowerCase());
+      if (existingUser) {
+        return res.status(400).json({ message: "Email already registered" });
+      }
+
       // Get subscription amount based on tier
       const tierAmounts: Record<string, number> = { small: 100, medium: 500, large: 1000 };
-      const subscriptionAmount = tierAmounts[subscriptionTier] || 100;
+      const subscriptionAmount = tierAmounts[subscriptionTier];
 
       // Create merchant with pending status
       const merchant = await storage.createMerchant({
@@ -304,13 +327,6 @@ export async function registerRoutes(
       });
 
       // Create owner user account with merchantId
-      const { createUser, getUserByEmail } = await import("./auth");
-      
-      const existingUser = await getUserByEmail(ownerEmail.toLowerCase());
-      if (existingUser) {
-        return res.status(400).json({ message: "Email already registered" });
-      }
-
       await createUser({
         email: ownerEmail.toLowerCase(),
         password: ownerPassword,
@@ -326,32 +342,33 @@ export async function registerRoutes(
       const host = req.get("host");
       const txRef = `SUB-${merchant.id}-${Date.now()}`;
       
-      const chapaResponse = await chapa.initializePayment({
-        amount: subscriptionAmount,
-        email: ownerEmail,
-        tx_ref: txRef,
-        callback_url: `${protocol}://${host}/api/subscription/callback`,
-        return_url: `${protocol}://${host}/?subscription=pending`,
-        first_name: ownerFirstName || businessName,
-        last_name: ownerLastName || "",
-      });
-
-      // Save transaction reference
-      await storage.updateMerchant(merchant.id, {
-        subscriptionTxRef: txRef,
-      });
-
-      if (chapaResponse.status === "success") {
-        res.status(201).json({ 
-          merchantId: merchant.id, 
-          paymentUrl: chapaResponse.data.checkout_url 
+      let paymentUrl: string | undefined;
+      try {
+        const chapaResponse = await chapa.initializePayment({
+          amount: subscriptionAmount,
+          email: ownerEmail,
+          tx_ref: txRef,
+          callback_url: `${protocol}://${host}/api/subscription/callback`,
+          return_url: `${protocol}://${host}/?subscription=pending`,
+          first_name: ownerFirstName || businessName,
+          last_name: ownerLastName || "",
         });
-      } else {
-        res.status(201).json({ 
-          merchantId: merchant.id, 
-          message: "Registration submitted. Payment pending." 
-        });
+
+        if (chapaResponse.status === "success") {
+          paymentUrl = chapaResponse.data.checkout_url;
+          await storage.updateMerchant(merchant.id, {
+            subscriptionTxRef: txRef,
+          });
+        }
+      } catch (chapaError) {
+        console.error("Chapa initialization failed:", chapaError);
       }
+
+      res.status(201).json({ 
+        merchantId: merchant.id, 
+        paymentUrl,
+        message: paymentUrl ? undefined : "Registration submitted. Please complete payment." 
+      });
     } catch (err) {
       console.error("Merchant registration error:", err);
       res.status(500).json({ message: "Registration failed" });
@@ -384,18 +401,26 @@ export async function registerRoutes(
   });
 
   // === Government Merchant Approval ===
-  app.post("/api/merchants/:id/approve", async (req, res) => {
+  app.post("/api/merchants/:id/approve", isAuthenticated, async (req, res) => {
     try {
       const userRole = (req.session as any)?.userRole;
       if (userRole !== "gov_admin") {
-        return res.status(403).json({ message: "Access denied" });
+        return res.status(403).json({ message: "Access denied. Government admin only." });
       }
 
       const merchantId = Number(req.params.id);
+      if (isNaN(merchantId)) {
+        return res.status(400).json({ message: "Invalid merchant ID" });
+      }
+
       const merchant = await storage.getMerchant(merchantId);
       
       if (!merchant) {
         return res.status(404).json({ message: "Merchant not found" });
+      }
+
+      if (merchant.status === "active") {
+        return res.status(400).json({ message: "Merchant is already approved" });
       }
 
       const updated = await storage.updateMerchant(merchantId, {
@@ -426,31 +451,48 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/merchants/:id/reject", async (req, res) => {
+  const rejectionSchema = z.object({
+    reason: z.string().min(1, "Rejection reason is required").max(500),
+  });
+
+  app.post("/api/merchants/:id/reject", isAuthenticated, async (req, res) => {
     try {
       const userRole = (req.session as any)?.userRole;
       if (userRole !== "gov_admin") {
-        return res.status(403).json({ message: "Access denied" });
+        return res.status(403).json({ message: "Access denied. Government admin only." });
       }
 
       const merchantId = Number(req.params.id);
-      const { reason } = req.body;
+      if (isNaN(merchantId)) {
+        return res.status(400).json({ message: "Invalid merchant ID" });
+      }
+
+      const validated = rejectionSchema.safeParse(req.body);
+      if (!validated.success) {
+        return res.status(400).json({ message: validated.error.errors[0].message });
+      }
+
+      const { reason } = validated.data;
       
       const merchant = await storage.getMerchant(merchantId);
       if (!merchant) {
         return res.status(404).json({ message: "Merchant not found" });
       }
 
+      if (merchant.status === "rejected") {
+        return res.status(400).json({ message: "Merchant is already rejected" });
+      }
+
       const updated = await storage.updateMerchant(merchantId, {
         status: "rejected",
-        rejectionReason: reason || "Application not approved",
+        rejectionReason: reason,
       });
 
       // Send rejection SMS
       if (merchant.phone) {
         twilioSms.sendSMS(
           merchant.phone,
-          `Your RAVAS merchant registration for "${merchant.businessName}" was not approved. Reason: ${reason || "Application not approved"}. Please contact support for more information.`
+          `Your RAVAS merchant registration for "${merchant.businessName}" was not approved. Reason: ${reason}. Please contact support for more information.`
         ).then(() => {
           console.log(`Rejection SMS sent to ${merchant.businessName}`);
         }).catch((err) => {
@@ -499,7 +541,10 @@ export async function registerRoutes(
       region: "Addis Ababa",
       vatRegistered: true,
       vatRate: "0.15",
-      status: "active"
+      status: "active",
+      subscriptionTier: "medium",
+      subscriptionAmount: "500",
+      subscriptionPaid: true,
     });
 
     await storage.createItem({

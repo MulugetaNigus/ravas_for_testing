@@ -2,8 +2,24 @@ import { Sidebar } from "@/components/Sidebar";
 import { BottomNav } from "@/components/BottomNav";
 import { useMerchants, useCreateMerchant, useUpdateMerchant } from "@/hooks/use-merchants";
 import { useState } from "react";
-import { Plus, Search, Pencil, Building2, Phone } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { Plus, Search, Pencil, Building2, Phone, Check, X, AlertCircle, Loader2 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type Merchant = {
   id: number;
@@ -16,21 +32,61 @@ type Merchant = {
   region?: string | null;
   status?: string | null;
   vatRate?: string | null;
+  subscriptionTier?: string | null;
+  subscriptionAmount?: string | null;
+  subscriptionPaid?: boolean | null;
+  rejectionReason?: string | null;
 };
 
 export default function GovMerchantsPage() {
   const { t } = useLanguage();
+  const { toast } = useToast();
   const { data: merchants, isLoading } = useMerchants();
   const { mutate: createMerchant, isPending: isCreating } = useCreateMerchant();
   const { mutate: updateMerchant, isPending: isUpdating } = useUpdateMerchant();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingMerchant, setEditingMerchant] = useState<Merchant | null>(null);
+  const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
+  const [rejectingMerchant, setRejectingMerchant] = useState<Merchant | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [activeTab, setActiveTab] = useState("all");
   const [formData, setFormData] = useState({
     businessName: "",
     tin: "",
     phone: "",
     email: "",
     address: "",
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest("POST", `/api/merchants/${id}/approve`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/merchants"] });
+      toast({ title: "Merchant Approved", description: "The merchant has been activated and notified via SMS." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to approve merchant", variant: "destructive" });
+    }
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: async ({ id, reason }: { id: number; reason: string }) => {
+      const res = await apiRequest("POST", `/api/merchants/${id}/reject`, { reason });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/merchants"] });
+      setRejectDialogOpen(false);
+      setRejectingMerchant(null);
+      setRejectionReason("");
+      toast({ title: "Merchant Rejected", description: "The merchant has been notified via SMS." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to reject merchant", variant: "destructive" });
+    }
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -74,6 +130,56 @@ export default function GovMerchantsPage() {
     setFormData({ businessName: "", tin: "", phone: "", email: "", address: "" });
   };
 
+  const openRejectDialog = (merchant: Merchant) => {
+    setRejectingMerchant(merchant);
+    setRejectionReason("");
+    setRejectDialogOpen(true);
+  };
+
+  const handleReject = () => {
+    if (rejectingMerchant) {
+      rejectMutation.mutate({ id: rejectingMerchant.id, reason: rejectionReason });
+    }
+  };
+
+  const getStatusBadge = (status: string | null | undefined) => {
+    switch (status) {
+      case "active":
+        return <Badge variant="default" className="bg-green-500/10 text-green-600 border-green-500/20">Active</Badge>;
+      case "pending":
+        return <Badge variant="default" className="bg-yellow-500/10 text-yellow-600 border-yellow-500/20">Pending</Badge>;
+      case "rejected":
+        return <Badge variant="default" className="bg-red-500/10 text-red-600 border-red-500/20">Rejected</Badge>;
+      case "suspended":
+        return <Badge variant="default" className="bg-gray-500/10 text-gray-600 border-gray-500/20">Suspended</Badge>;
+      default:
+        return <Badge variant="secondary">{status || "Unknown"}</Badge>;
+    }
+  };
+
+  const getTierBadge = (tier: string | null | undefined) => {
+    switch (tier) {
+      case "small":
+        return <Badge variant="outline" className="text-xs">Small (100 ETB)</Badge>;
+      case "medium":
+        return <Badge variant="outline" className="text-xs">Medium (500 ETB)</Badge>;
+      case "large":
+        return <Badge variant="outline" className="text-xs">Large (1000 ETB)</Badge>;
+      default:
+        return null;
+    }
+  };
+
+  const filteredMerchants = merchants?.filter((m: Merchant) => {
+    if (activeTab === "all") return true;
+    if (activeTab === "pending") return m.status === "pending";
+    if (activeTab === "active") return m.status === "active";
+    if (activeTab === "rejected") return m.status === "rejected";
+    return true;
+  }) || [];
+
+  const pendingCount = merchants?.filter((m: Merchant) => m.status === "pending").length || 0;
+
   return (
     <div className="flex min-h-screen bg-background">
       <Sidebar role="gov" />
@@ -84,23 +190,35 @@ export default function GovMerchantsPage() {
             <h1 className="text-3xl font-display font-bold text-foreground">{t("merchant_registry")}</h1>
             <p className="text-muted-foreground">{t("manage_merchants")}</p>
           </div>
-          <button 
-            onClick={openCreateModal}
-            className="flex items-center gap-2 bg-primary text-primary-foreground px-6 py-3 rounded-xl font-semibold shadow-lg shadow-primary/25 hover:bg-primary/90 transition-all"
-            data-testid="button-new-merchant"
-          >
-            <Plus className="w-5 h-5" />
+          <Button onClick={openCreateModal} data-testid="button-new-merchant">
+            <Plus className="w-5 h-5 mr-2" />
             {t("new_merchant")}
-          </button>
+          </Button>
         </header>
 
-        {/* Filters */}
+        {/* Tabs for filtering */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-6">
+          <TabsList>
+            <TabsTrigger value="all" data-testid="tab-all">All</TabsTrigger>
+            <TabsTrigger value="pending" className="gap-2" data-testid="tab-pending">
+              Pending
+              {pendingCount > 0 && (
+                <span className="bg-yellow-500 text-white text-xs px-1.5 py-0.5 rounded-full">{pendingCount}</span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="active" data-testid="tab-active">Active</TabsTrigger>
+            <TabsTrigger value="rejected" data-testid="tab-rejected">Rejected</TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        {/* Search */}
         <div className="flex gap-4 mb-6">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
             <input 
               placeholder={t("search_tin_name")} 
               className="w-full pl-10 pr-4 py-2.5 bg-card border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20"
+              data-testid="input-search"
             />
           </div>
         </div>
@@ -113,16 +231,18 @@ export default function GovMerchantsPage() {
                 <tr>
                   <th className="px-6 py-4 font-semibold text-sm text-muted-foreground">{t("business_details")}</th>
                   <th className="px-6 py-4 font-semibold text-sm text-muted-foreground">{t("tin_contact")}</th>
+                  <th className="px-6 py-4 font-semibold text-sm text-muted-foreground">Subscription</th>
                   <th className="px-6 py-4 font-semibold text-sm text-muted-foreground">{t("status")}</th>
-                  <th className="px-6 py-4 font-semibold text-sm text-muted-foreground">{t("vat_rate")}</th>
                   <th className="px-6 py-4 font-semibold text-sm text-muted-foreground text-right">{t("actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {isLoading ? (
                   <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">{t("loading")}</td></tr>
-                ) : merchants?.map((merchant: any) => (
-                  <tr key={merchant.id} className="hover:bg-secondary/20 transition-colors">
+                ) : filteredMerchants.length === 0 ? (
+                  <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">No merchants found</td></tr>
+                ) : filteredMerchants.map((merchant: Merchant) => (
+                  <tr key={merchant.id} className="hover:bg-secondary/20 transition-colors" data-testid={`row-merchant-${merchant.id}`}>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
@@ -141,25 +261,60 @@ export default function GovMerchantsPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                        merchant.status === 'active' 
-                          ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' 
-                          : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400'
-                      }`}>
-                        {merchant.status}
-                      </span>
+                      <div className="flex flex-col gap-1">
+                        {getTierBadge(merchant.subscriptionTier)}
+                        {merchant.subscriptionPaid ? (
+                          <span className="text-xs text-green-600">Paid</span>
+                        ) : (
+                          <span className="text-xs text-yellow-600">Unpaid</span>
+                        )}
+                      </div>
                     </td>
-                    <td className="px-6 py-4 font-mono text-sm">
-                      {Number(merchant.vatRate) * 100}%
+                    <td className="px-6 py-4">
+                      <div className="flex flex-col gap-1">
+                        {getStatusBadge(merchant.status)}
+                        {merchant.status === "rejected" && merchant.rejectionReason && (
+                          <span className="text-xs text-red-500 max-w-[150px] truncate" title={merchant.rejectionReason}>
+                            {merchant.rejectionReason}
+                          </span>
+                        )}
+                      </div>
                     </td>
-                    <td className="px-6 py-4 text-right">
-                      <button 
-                        onClick={() => openEditModal(merchant as Merchant)}
-                        className="text-muted-foreground hover:text-primary p-2 hover:bg-secondary rounded-lg transition-colors"
-                        data-testid={`button-edit-merchant-${merchant.id}`}
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </button>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center justify-end gap-2">
+                        {merchant.status === "pending" && (
+                          <>
+                            <Button 
+                              size="sm" 
+                              variant="default"
+                              onClick={() => approveMutation.mutate(merchant.id)}
+                              disabled={approveMutation.isPending}
+                              className="gap-1 bg-green-600 hover:bg-green-700"
+                              data-testid={`button-approve-${merchant.id}`}
+                            >
+                              {approveMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
+                              Approve
+                            </Button>
+                            <Button 
+                              size="sm" 
+                              variant="destructive"
+                              onClick={() => openRejectDialog(merchant)}
+                              data-testid={`button-reject-${merchant.id}`}
+                            >
+                              <X className="w-3 h-3 mr-1" />
+                              Reject
+                            </Button>
+                          </>
+                        )}
+                        <Button 
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => openEditModal(merchant)}
+                          data-testid={`button-edit-merchant-${merchant.id}`}
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -168,6 +323,54 @@ export default function GovMerchantsPage() {
           </div>
         </div>
       </main>
+
+      {/* Rejection Reason Dialog */}
+      <Dialog open={rejectDialogOpen} onOpenChange={setRejectDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertCircle className="w-5 h-5 text-destructive" />
+              Reject Merchant Application
+            </DialogTitle>
+            <DialogDescription>
+              Please provide a reason for rejecting "{rejectingMerchant?.businessName}". This will be sent to the merchant via SMS.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="rejection-reason">Rejection Reason</Label>
+              <Textarea
+                id="rejection-reason"
+                placeholder="Enter the reason for rejection..."
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                rows={4}
+                data-testid="input-rejection-reason"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejectDialogOpen(false)} data-testid="button-cancel-reject">
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={handleReject}
+              disabled={rejectMutation.isPending || !rejectionReason.trim()}
+              data-testid="button-confirm-reject"
+            >
+              {rejectMutation.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Rejecting...
+                </>
+              ) : (
+                "Reject Application"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Create/Edit Merchant Modal */}
       {isModalOpen && (
