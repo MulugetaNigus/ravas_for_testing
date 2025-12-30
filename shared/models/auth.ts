@@ -28,7 +28,7 @@ export const users = pgTable("users", {
   // App specific fields
   phone: varchar("phone"),
   merchantId: integer("merchant_id"),
-  role: text("role").default("merchant_cashier").notNull(), // gov_admin, merchant_owner, merchant_cashier
+  role: text("role").default("merchant_cashier").notNull(), // platform_owner, gov_admin, merchant_owner, merchant_cashier
   status: text("status").default("active").notNull(),
 });
 

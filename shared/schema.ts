@@ -25,6 +25,7 @@ export const merchants = pgTable("merchants", {
   subscriptionAmount: numeric("subscription_amount").default("100"), // Annual fee in Birr
   subscriptionPaid: boolean("subscription_paid").default(false),
   subscriptionTxRef: text("subscription_tx_ref"),
+  subscriptionExpiresAt: timestamp("subscription_expires_at"),
   rejectionReason: text("rejection_reason"),
   approvedAt: timestamp("approved_at"),
   createdAt: timestamp("created_at").defaultNow(),
@@ -110,6 +111,23 @@ export const auditLogs = pgTable("audit_logs", {
 
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertAuditLog = typeof auditLogs.$inferInsert;
+
+// Subscription payments for tracking payment history
+export const subscriptionPayments = pgTable("subscription_payments", {
+  id: serial("id").primaryKey(),
+  merchantId: integer("merchant_id").notNull(),
+  tier: text("tier").notNull(), // small, medium, large
+  amount: numeric("amount").notNull(),
+  paymentMethod: text("payment_method").notNull(), // cash, chapa
+  collectedBy: text("collected_by"), // user id of collector (for cash)
+  txRef: text("tx_ref"),
+  periodStart: timestamp("period_start").notNull(),
+  periodEnd: timestamp("period_end").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export type SubscriptionPayment = typeof subscriptionPayments.$inferSelect;
+export type InsertSubscriptionPayment = typeof subscriptionPayments.$inferInsert;
 
 // === RELATIONS ===
 export const merchantsRelations = relations(merchants, ({ many }) => ({
