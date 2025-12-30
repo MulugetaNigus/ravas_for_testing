@@ -1,6 +1,6 @@
 import { db } from "./db";
 import {
-  users, merchants, items, sales, saleLines, payments, receiptDocuments, auditLogs, categories,
+  users, merchants, items, sales, saleLines, payments, receiptDocuments, auditLogs, categories, subscriptionPayments,
   type Merchant, type InsertMerchant,
   type Category, type InsertCategory,
   type Item, type InsertItem,
@@ -8,9 +8,10 @@ import {
   type SaleLine, type InsertSaleLine,
   type Payment, type InsertPayment,
   type CreateSaleRequest,
-  type AuditLog, type InsertAuditLog
+  type AuditLog, type InsertAuditLog,
+  type SubscriptionPayment, type InsertSubscriptionPayment
 } from "@shared/schema";
-import { eq, desc, and, gte, lte, inArray, SQL, sql } from "drizzle-orm";
+import { eq, desc, and, gte, lte, inArray, SQL, sql, count, sum } from "drizzle-orm";
 
 export interface IStorage {
   // Merchants
@@ -74,6 +75,19 @@ export interface IStorage {
     startDate?: Date;
     endDate?: Date;
   }): Promise<number>;
+
+  // Platform Owner - Subscription Stats
+  getSubscriptionStats(): Promise<{
+    totalIncome: number;
+    incomeByTier: { tier: string; amount: number; count: number }[];
+    usersByTier: { tier: string; count: number }[];
+    totalUsers: number;
+    recentPayments: SubscriptionPayment[];
+  }>;
+  
+  // Subscription Payments
+  createSubscriptionPayment(payment: InsertSubscriptionPayment): Promise<SubscriptionPayment>;
+  getSubscriptionPayments(merchantId?: number): Promise<SubscriptionPayment[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -390,6 +404,86 @@ export class DatabaseStorage implements IStorage {
       topMerchants,
       monthlyStats,
     };
+  }
+
+  // Platform Owner - Subscription Stats
+  async getSubscriptionStats(): Promise<{
+    totalIncome: number;
+    incomeByTier: { tier: string; amount: number; count: number }[];
+    usersByTier: { tier: string; count: number }[];
+    totalUsers: number;
+    recentPayments: SubscriptionPayment[];
+  }> {
+    // Get all merchants with paid subscriptions
+    const allMerchants = await db.select().from(merchants);
+    const paidMerchants = allMerchants.filter(m => m.subscriptionPaid);
+    
+    // Calculate income by tier from subscription payments
+    const allPayments = await db.select().from(subscriptionPayments).orderBy(desc(subscriptionPayments.createdAt));
+    
+    const incomeByTier = [
+      { tier: "small", amount: 0, count: 0 },
+      { tier: "medium", amount: 0, count: 0 },
+      { tier: "large", amount: 0, count: 0 },
+    ];
+    
+    let totalIncome = 0;
+    for (const payment of allPayments) {
+      const amount = Number(payment.amount || 0);
+      totalIncome += amount;
+      const tierEntry = incomeByTier.find(t => t.tier === payment.tier);
+      if (tierEntry) {
+        tierEntry.amount += amount;
+        tierEntry.count += 1;
+      }
+    }
+    
+    // Also include merchants with subscriptionPaid but no payment record (legacy)
+    for (const merchant of paidMerchants) {
+      const hasPaymentRecord = allPayments.some(p => p.merchantId === merchant.id);
+      if (!hasPaymentRecord) {
+        const amount = Number(merchant.subscriptionAmount || 0);
+        totalIncome += amount;
+        const tierEntry = incomeByTier.find(t => t.tier === merchant.subscriptionTier);
+        if (tierEntry) {
+          tierEntry.amount += amount;
+          tierEntry.count += 1;
+        }
+      }
+    }
+    
+    // Calculate users by tier (active/paid merchants only)
+    const usersByTier = [
+      { tier: "small", count: paidMerchants.filter(m => m.subscriptionTier === "small").length },
+      { tier: "medium", count: paidMerchants.filter(m => m.subscriptionTier === "medium").length },
+      { tier: "large", count: paidMerchants.filter(m => m.subscriptionTier === "large").length },
+    ];
+    
+    // Get total merchant users
+    const allUsers = await db.select().from(users);
+    const merchantUsers = allUsers.filter(u => u.role === "merchant_owner" || u.role === "merchant_cashier");
+    
+    return {
+      totalIncome,
+      incomeByTier,
+      usersByTier,
+      totalUsers: merchantUsers.length,
+      recentPayments: allPayments.slice(0, 10),
+    };
+  }
+
+  async createSubscriptionPayment(payment: InsertSubscriptionPayment): Promise<SubscriptionPayment> {
+    const [newPayment] = await db.insert(subscriptionPayments).values(payment).returning();
+    return newPayment;
+  }
+
+  async getSubscriptionPayments(merchantId?: number): Promise<SubscriptionPayment[]> {
+    if (merchantId) {
+      return await db.select().from(subscriptionPayments)
+        .where(eq(subscriptionPayments.merchantId, merchantId))
+        .orderBy(desc(subscriptionPayments.createdAt));
+    }
+    return await db.select().from(subscriptionPayments).orderBy(desc(subscriptionPayments.createdAt));
   }
 }
 

@@ -18,7 +18,9 @@ export default function AuthPage() {
 
   useEffect(() => {
     if (isAuthenticated && !isLoading && user) {
-      if (user.role === "gov_admin") {
+      if (user.role === "platform_owner") {
+        setLocation("/platform/dashboard");
+      } else if (user.role === "gov_admin") {
         setLocation("/gov/dashboard");
       } else {
         setLocation("/merchant/dashboard");

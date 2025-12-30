@@ -121,7 +121,7 @@ export async function registerRoutes(
       await storage.logAudit({
         merchantId: input.merchantId,
         action: "Item created",
-        details: `${input.name} - Price: ${input.price} ETB, Stock: ${input.stock}`,
+        details: `${input.name} - Price: ${input.price} ETB, Stock: ${input.stockQty || 0}`,
         category: "inventory",
         actorName,
       });
@@ -147,7 +147,7 @@ export async function registerRoutes(
         await storage.logAudit({
           merchantId: item.merchantId,
           action: "Item updated",
-          details: `${item.name} - Price: ${item.price} ETB, Stock: ${item.stock}`,
+          details: `${item.name} - Price: ${item.price} ETB, Stock: ${item.stockQty || 0}`,
           category: "inventory",
           actorName,
         });
@@ -419,11 +419,11 @@ export async function registerRoutes(
         const chapaResponse = await chapa.initializePayment({
           amount: subscriptionAmount,
           email: ownerEmail,
-          tx_ref: txRef,
-          callback_url: `${protocol}://${host}/api/subscription/callback`,
-          return_url: `${protocol}://${host}/?subscription=pending`,
-          first_name: ownerFirstName || businessName,
-          last_name: ownerLastName || "",
+          txRef: txRef,
+          callbackUrl: `${protocol}://${host}/api/subscription/callback`,
+          returnUrl: `${protocol}://${host}/?subscription=pending`,
+          firstName: ownerFirstName || businessName,
+          lastName: ownerLastName || "",
         });
 
         if (chapaResponse.status === "success") {
@@ -698,6 +698,109 @@ export async function registerRoutes(
     } catch (err) {
       console.error("Gov audit log error:", err);
       res.status(500).json({ message: "Failed to fetch audit logs" });
+    }
+  });
+
+  // === Platform Owner Admin ===
+  app.get("/api/platform/stats", isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId;
+      const { getUserById } = await import("./auth");
+      const user = await getUserById(userId);
+      
+      if (!user || user.role !== "platform_owner") {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const stats = await storage.getSubscriptionStats();
+      res.json(stats);
+    } catch (err) {
+      console.error("Platform stats error:", err);
+      res.status(500).json({ message: "Failed to fetch platform stats" });
+    }
+  });
+
+  app.get("/api/platform/merchants", isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId;
+      const { getUserById } = await import("./auth");
+      const user = await getUserById(userId);
+      
+      if (!user || user.role !== "platform_owner") {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const merchants = await storage.getMerchants();
+      res.json(merchants);
+    } catch (err) {
+      console.error("Platform merchants error:", err);
+      res.status(500).json({ message: "Failed to fetch merchants" });
+    }
+  });
+
+  // Manual cash subscription renewal
+  app.post("/api/platform/renew-subscription", isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId;
+      const { getUserById } = await import("./auth");
+      const user = await getUserById(userId);
+      
+      if (!user || user.role !== "platform_owner") {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const { merchantId, tier, amount, notes } = req.body;
+      
+      if (!merchantId || !tier || !amount) {
+        return res.status(400).json({ message: "merchantId, tier, and amount are required" });
+      }
+      
+      const merchant = await storage.getMerchant(Number(merchantId));
+      if (!merchant) {
+        return res.status(404).json({ message: "Merchant not found" });
+      }
+      
+      // Calculate subscription period (1 year)
+      const periodStart = new Date();
+      const periodEnd = new Date();
+      periodEnd.setFullYear(periodEnd.getFullYear() + 1);
+      
+      // Record the payment
+      await storage.createSubscriptionPayment({
+        merchantId: Number(merchantId),
+        tier,
+        amount: String(amount),
+        paymentMethod: "cash",
+        collectedBy: userId,
+        periodStart,
+        periodEnd,
+      });
+      
+      // Update merchant subscription status
+      await storage.updateMerchant(Number(merchantId), {
+        subscriptionTier: tier,
+        subscriptionAmount: String(amount),
+        subscriptionPaid: true,
+        subscriptionExpiresAt: periodEnd,
+      });
+      
+      // Log the action
+      const actorName = `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.email;
+      await storage.logAudit({
+        actorId: userId,
+        actorName,
+        merchantId: Number(merchantId),
+        action: "Subscription renewed (cash)",
+        category: "payment",
+        entityType: "merchant",
+        entityId: String(merchantId),
+        details: { tier, amount, notes, collectedBy: actorName },
+      });
+      
+      res.json({ success: true, message: "Subscription renewed successfully" });
+    } catch (err) {
+      console.error("Manual renewal error:", err);
+      res.status(500).json({ message: "Failed to renew subscription" });
     }
   });
 

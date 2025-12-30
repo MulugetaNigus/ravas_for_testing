@@ -222,4 +222,18 @@ export async function seedGovAdmin() {
     });
     console.log("Government admin created: gov@ravas.com.et / 112233");
   }
+  
+  // Seed platform owner
+  const existingPlatformOwner = await getUserByEmail("platform@ravas.com.et");
+  if (!existingPlatformOwner) {
+    console.log("Seeding platform owner user...");
+    await createUser({
+      email: "platform@ravas.com.et",
+      password: "112233",
+      firstName: "Platform",
+      lastName: "Owner",
+      role: "platform_owner",
+    });
+    console.log("Platform owner created: platform@ravas.com.et / 112233");
+  }
 }

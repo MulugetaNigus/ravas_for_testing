@@ -24,9 +24,13 @@ import GovAuditLogs from "@/pages/gov/AuditLogs";
 // Public Pages
 import VerifyPage from "@/pages/public/Verify";
 import RegisterPage from "@/pages/public/Register";
+
+// Platform Owner Pages
+import PlatformDashboard from "@/pages/platform/Dashboard";
+
 import { useAuth } from "@/hooks/use-auth";
 
-function ProtectedRoute({ component: Component, role }: { component: any, role?: "gov" | "merchant" }) {
+function ProtectedRoute({ component: Component, role }: { component: any, role?: "gov" | "merchant" | "platform" }) {
   const { user, isLoading } = useAuth();
 
   if (isLoading) return <div className="h-screen flex items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div></div>;
@@ -36,13 +40,18 @@ function ProtectedRoute({ component: Component, role }: { component: any, role?:
     return null;
   }
   
-  if (role === "gov" && user.role !== "gov_admin") {
-    window.location.href = "/merchant/dashboard";
+  if (role === "platform" && user.role !== "platform_owner") {
+    window.location.href = user.role === "gov_admin" ? "/gov/dashboard" : "/merchant/dashboard";
     return null;
   }
   
-  if (role === "merchant" && user.role === "gov_admin") {
-    window.location.href = "/gov/dashboard";
+  if (role === "gov" && user.role !== "gov_admin") {
+    window.location.href = user.role === "platform_owner" ? "/platform/dashboard" : "/merchant/dashboard";
+    return null;
+  }
+  
+  if (role === "merchant" && (user.role === "gov_admin" || user.role === "platform_owner")) {
+    window.location.href = user.role === "gov_admin" ? "/gov/dashboard" : "/platform/dashboard";
     return null;
   }
   
@@ -94,6 +103,11 @@ function Router() {
       </Route>
       <Route path="/gov/audit">
         <ProtectedRoute component={GovAuditLogs} role="gov" />
+      </Route>
+
+      {/* Platform Owner Routes */}
+      <Route path="/platform/dashboard">
+        <ProtectedRoute component={PlatformDashboard} role="platform" />
       </Route>
 
       {/* Fallback */}
