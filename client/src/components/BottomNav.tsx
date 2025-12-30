@@ -8,7 +8,8 @@ import {
   Settings,
   Store,
   TrendingUp,
-  Users
+  Users,
+  ShieldCheck
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -24,7 +25,7 @@ export function BottomNav({ role }: BottomNavProps) {
     { href: "/merchant/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
     { href: "/merchant/pos", labelKey: "pos", icon: ShoppingCart },
     { href: "/merchant/items", labelKey: "inventory", icon: Package },
-    { href: "/merchant/sales", labelKey: "sales", icon: FileText },
+    { href: "/merchant/audit", labelKey: "audit", icon: ShieldCheck },
     { href: "/merchant/settings", labelKey: "settings", icon: Settings },
   ];
 
@@ -32,7 +33,7 @@ export function BottomNav({ role }: BottomNavProps) {
     { href: "/gov/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
     { href: "/gov/merchants", labelKey: "merchants", icon: Store },
     { href: "/gov/users", labelKey: "users", icon: Users },
-    { href: "/gov/reports", labelKey: "reports", icon: TrendingUp },
+    { href: "/gov/audit", labelKey: "audit", icon: ShieldCheck },
   ];
 
   const links = role === "gov" ? govLinks : merchantLinks;

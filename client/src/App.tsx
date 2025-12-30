@@ -13,11 +13,13 @@ import AuthPage from "@/pages/Auth";
 import MerchantDashboard from "@/pages/merchant/Dashboard";
 import POSPage from "@/pages/merchant/POS";
 import InventoryPage from "@/pages/merchant/Inventory";
+import MerchantAuditLogs from "@/pages/merchant/AuditLogs";
 
 // Gov Pages
 import GovDashboardPage from "@/pages/gov/Dashboard";
 import GovMerchantsPage from "@/pages/gov/Merchants";
 import GovUsersPage from "@/pages/gov/Users";
+import GovAuditLogs from "@/pages/gov/AuditLogs";
 
 // Public Pages
 import VerifyPage from "@/pages/public/Verify";
@@ -67,7 +69,10 @@ function Router() {
         <ProtectedRoute component={InventoryPage} role="merchant" />
       </Route>
       <Route path="/merchant/sales">
-        <ProtectedRoute component={MerchantDashboard} role="merchant" /> {/* Reusing Dash for demo */}
+        <ProtectedRoute component={MerchantDashboard} role="merchant" />
+      </Route>
+      <Route path="/merchant/audit">
+        <ProtectedRoute component={MerchantAuditLogs} role="merchant" />
       </Route>
       <Route path="/merchant/settings">
         <ProtectedRoute component={MerchantDashboard} role="merchant" />
@@ -87,7 +92,7 @@ function Router() {
         <ProtectedRoute component={GovMerchantsPage} role="gov" />
       </Route>
       <Route path="/gov/audit">
-        <ProtectedRoute component={GovMerchantsPage} role="gov" />
+        <ProtectedRoute component={GovAuditLogs} role="gov" />
       </Route>
 
       {/* Fallback */}

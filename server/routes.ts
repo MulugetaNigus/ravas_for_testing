@@ -518,6 +518,99 @@ export async function registerRoutes(
     }
   });
 
+  // === Audit Logs ===
+  const auditLogCategories = ["sale", "inventory", "auth", "approval", "payment", "system", "general"];
+  
+  // Merchant audit logs - scoped to their own merchant
+  app.get("/api/merchant/audit-logs", isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId;
+      const { getUserById } = await import("./auth");
+      const user = await getUserById(userId);
+      
+      if (!user?.merchantId) {
+        return res.status(403).json({ message: "No merchant access" });
+      }
+
+      const { category, startDate, endDate, limit, offset } = req.query;
+      
+      const filters: any = {
+        merchantId: user.merchantId,
+        limit: Math.min(Number(limit) || 50, 100),
+        offset: Number(offset) || 0,
+      };
+
+      if (category) {
+        filters.category = (category as string).split(",").filter(c => auditLogCategories.includes(c));
+      }
+      
+      if (startDate) {
+        filters.startDate = new Date(startDate as string);
+      }
+      
+      if (endDate) {
+        const end = new Date(endDate as string);
+        end.setHours(23, 59, 59, 999);
+        filters.endDate = end;
+      }
+
+      const [logs, total] = await Promise.all([
+        storage.getAuditLogs(filters),
+        storage.getAuditLogCount(filters),
+      ]);
+
+      res.json({ logs, total, categories: auditLogCategories });
+    } catch (err) {
+      console.error("Merchant audit log error:", err);
+      res.status(500).json({ message: "Failed to fetch audit logs" });
+    }
+  });
+
+  // Government audit logs - access to all merchants
+  app.get("/api/gov/audit-logs", isAuthenticated, async (req, res) => {
+    try {
+      const userRole = (req.session as any)?.userRole;
+      if (userRole !== "gov_admin") {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const { merchantId, category, startDate, endDate, limit, offset } = req.query;
+      
+      const filters: any = {
+        limit: Math.min(Number(limit) || 50, 100),
+        offset: Number(offset) || 0,
+      };
+
+      if (merchantId && merchantId !== "all") {
+        filters.merchantId = Number(merchantId);
+      }
+
+      if (category) {
+        filters.category = (category as string).split(",").filter(c => auditLogCategories.includes(c));
+      }
+      
+      if (startDate) {
+        filters.startDate = new Date(startDate as string);
+      }
+      
+      if (endDate) {
+        const end = new Date(endDate as string);
+        end.setHours(23, 59, 59, 999);
+        filters.endDate = end;
+      }
+
+      const [logs, total] = await Promise.all([
+        storage.getAuditLogs(filters),
+        storage.getAuditLogCount(filters),
+      ]);
+
+      res.json({ logs, total, categories: auditLogCategories });
+    } catch (err) {
+      console.error("Gov audit log error:", err);
+      res.status(500).json({ message: "Failed to fetch audit logs" });
+    }
+  });
+
   // === Verify ===
   app.get(api.receipts.verify.path, async (req, res) => {
     const sale = await storage.getSaleByReceipt(req.params.receiptNo);

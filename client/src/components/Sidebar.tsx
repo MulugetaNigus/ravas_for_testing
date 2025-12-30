@@ -38,6 +38,7 @@ export function Sidebar({ role }: SidebarProps) {
     { href: "/merchant/pos", labelKey: "pos", icon: ShoppingCart },
     { href: "/merchant/items", labelKey: "inventory", icon: Package },
     { href: "/merchant/sales", labelKey: "sales", icon: FileText },
+    { href: "/merchant/audit", labelKey: "audit", icon: ShieldCheck },
     { href: "/merchant/settings", labelKey: "settings", icon: Settings },
   ];
 
