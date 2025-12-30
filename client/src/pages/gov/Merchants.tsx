@@ -172,13 +172,15 @@ export default function GovMerchantsPage() {
 
   const filteredMerchants = merchants?.filter((m: Merchant) => {
     if (activeTab === "all") return true;
-    if (activeTab === "pending") return m.status === "pending";
+    // Only show pending merchants who have paid their subscription
+    if (activeTab === "pending") return m.status === "pending" && m.subscriptionPaid === true;
     if (activeTab === "active") return m.status === "active";
     if (activeTab === "rejected") return m.status === "rejected";
     return true;
   }) || [];
 
-  const pendingCount = merchants?.filter((m: Merchant) => m.status === "pending").length || 0;
+  // Only count pending merchants who have paid their subscription as ready for approval
+  const pendingCount = merchants?.filter((m: Merchant) => m.status === "pending" && m.subscriptionPaid === true).length || 0;
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -201,7 +203,7 @@ export default function GovMerchantsPage() {
           <TabsList>
             <TabsTrigger value="all" data-testid="tab-all">All</TabsTrigger>
             <TabsTrigger value="pending" className="gap-2" data-testid="tab-pending">
-              Pending
+              Awaiting Approval
               {pendingCount > 0 && (
                 <span className="bg-yellow-500 text-white text-xs px-1.5 py-0.5 rounded-full">{pendingCount}</span>
               )}
