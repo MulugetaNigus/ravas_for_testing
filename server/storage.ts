@@ -26,6 +26,7 @@ export interface IStorage {
 
   // Items
   getItems(merchantId: number): Promise<Item[]>;
+  getItem(id: number): Promise<Item | undefined>;
   createItem(item: InsertItem): Promise<Item>;
   updateItem(id: number, updates: Partial<InsertItem>): Promise<Item>;
   deleteItem(id: number): Promise<void>;
@@ -96,6 +97,11 @@ export class DatabaseStorage implements IStorage {
 
   async getItems(merchantId: number): Promise<Item[]> {
     return await db.select().from(items).where(eq(items.merchantId, merchantId));
+  }
+
+  async getItem(id: number): Promise<Item | undefined> {
+    const [item] = await db.select().from(items).where(eq(items.id, id));
+    return item;
   }
 
   async createItem(item: InsertItem): Promise<Item> {

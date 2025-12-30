@@ -107,29 +107,79 @@ export async function registerRoutes(
     res.json(items);
   });
 
-  app.post(api.items.create.path, async (req, res) => {
+  app.post(api.items.create.path, isAuthenticated, async (req, res) => {
     try {
       const input = api.items.create.input.parse(req.body);
       const item = await storage.createItem(input);
+      
+      // Log audit entry for item creation with authenticated user
+      const userId = (req.session as any)?.userId;
+      const { getUserById } = await import("./auth");
+      const user = await getUserById(userId);
+      const actorName = user ? `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.email : "Unknown";
+      
+      await storage.logAudit({
+        merchantId: input.merchantId,
+        action: "Item created",
+        details: `${input.name} - Price: ${input.price} ETB, Stock: ${input.stock}`,
+        category: "inventory",
+        actorName,
+      });
+      
       res.status(201).json(item);
     } catch (err) {
       res.status(400).json({ message: "Invalid input" });
     }
   });
 
-  app.patch(api.items.update.path, async (req, res) => {
+  app.patch(api.items.update.path, isAuthenticated, async (req, res) => {
     try {
       const input = api.items.update.input.parse(req.body);
       const item = await storage.updateItem(Number(req.params.id), input);
+      
+      // Log audit entry for item update with authenticated user
+      if (item) {
+        const userId = (req.session as any)?.userId;
+        const { getUserById } = await import("./auth");
+        const user = await getUserById(userId);
+        const actorName = user ? `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.email : "Unknown";
+        
+        await storage.logAudit({
+          merchantId: item.merchantId,
+          action: "Item updated",
+          details: `${item.name} - Price: ${item.price} ETB, Stock: ${item.stock}`,
+          category: "inventory",
+          actorName,
+        });
+      }
+      
       res.json(item);
     } catch (err) {
       res.status(404).json({ message: "Item not found" });
     }
   });
 
-  app.delete(api.items.delete.path, async (req, res) => {
+  app.delete(api.items.delete.path, isAuthenticated, async (req, res) => {
     try {
-      await storage.deleteItem(Number(req.params.id));
+      const itemId = Number(req.params.id);
+      const item = await storage.getItem(itemId);
+      
+      if (item) {
+        const userId = (req.session as any)?.userId;
+        const { getUserById } = await import("./auth");
+        const user = await getUserById(userId);
+        const actorName = user ? `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.email : "Unknown";
+        
+        await storage.logAudit({
+          merchantId: item.merchantId,
+          action: "Item deleted",
+          details: `${item.name} removed from inventory`,
+          category: "inventory",
+          actorName,
+        });
+      }
+      
+      await storage.deleteItem(itemId);
       res.json({ success: true });
     } catch (err) {
       res.status(404).json({ message: "Item not found" });
@@ -137,10 +187,24 @@ export async function registerRoutes(
   });
 
   // === Sales ===
-  app.post(api.sales.create.path, async (req, res) => {
+  app.post(api.sales.create.path, isAuthenticated, async (req, res) => {
     try {
       const input = api.sales.create.input.parse(req.body);
       const result = await storage.createSale(input);
+      
+      // Log audit entry for sale creation with authenticated user
+      const userId = (req.session as any)?.userId;
+      const { getUserById } = await import("./auth");
+      const user = await getUserById(userId);
+      const actorName = user ? `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.email : "System";
+      
+      await storage.logAudit({
+        merchantId: input.merchantId,
+        action: "Sale created",
+        details: `Receipt #${result.sale.receiptNo} - Total: ${result.sale.total} ETB (${input.paymentMethod})`,
+        category: "sale",
+        actorName,
+      });
       
       let paymentUrl = undefined;
       
@@ -428,6 +492,15 @@ export async function registerRoutes(
         approvedAt: new Date(),
       } as any);
 
+      // Log audit entry for approval
+      await storage.logAudit({
+        merchantId: merchantId,
+        action: "Merchant approved",
+        details: `${merchant.businessName} (TIN: ${merchant.tin}) approved by government admin`,
+        category: "approval",
+        actorName: "Government Admin",
+      });
+
       // Send approval SMS
       if (merchant.phone) {
         const protocol = req.protocol;
@@ -486,6 +559,15 @@ export async function registerRoutes(
       const updated = await storage.updateMerchant(merchantId, {
         status: "rejected",
         rejectionReason: reason,
+      });
+
+      // Log audit entry for rejection
+      await storage.logAudit({
+        merchantId: merchantId,
+        action: "Merchant rejected",
+        details: `${merchant.businessName} (TIN: ${merchant.tin}) rejected. Reason: ${reason}`,
+        category: "approval",
+        actorName: "Government Admin",
       });
 
       // Send rejection SMS
