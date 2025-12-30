@@ -1,19 +1,25 @@
 import { useVerifyReceipt } from "@/hooks/use-sales";
-import { useState } from "react";
-import { Search, CheckCircle, XCircle, FileText, Calendar, Building2 } from "lucide-react";
+import { useState, useEffect } from "react";
+import { useParams } from "wouter";
+import { Search, CheckCircle, XCircle, FileText, Calendar, Building2, Phone, Receipt, ShoppingBag } from "lucide-react";
 
 export default function VerifyPage() {
-  const [code, setCode] = useState("");
+  const params = useParams<{ code?: string }>();
+  const [code, setCode] = useState(params.code || "");
   const { data: result, isLoading, error } = useVerifyReceipt(code);
 
-  // Debounced search logic would be better in production, but direct controlled input for now
+  useEffect(() => {
+    if (params.code) {
+      setCode(params.code);
+    }
+  }, [params.code]);
   
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center p-8">
-      <header className="w-full max-w-4xl flex justify-between items-center mb-16">
+    <div className="min-h-screen bg-background flex flex-col items-center p-4 sm:p-8">
+      <header className="w-full max-w-4xl flex justify-between items-center mb-8 sm:mb-16">
         <div className="flex items-center gap-2 font-bold font-display text-xl">
-          <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center text-white">V</div>
-          GovVerify
+          <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center text-white">R</div>
+          RAVAS
         </div>
         <a href="/" className="text-sm font-medium hover:text-primary">Merchant Login</a>
       </header>
@@ -49,19 +55,32 @@ export default function VerifyPage() {
                   <CheckCircle className="w-8 h-8" />
                   <span className="text-xl font-bold">Valid Receipt</span>
                 </div>
-                <div className="p-8 space-y-6">
-                  <div className="flex items-start gap-4 pb-6 border-b border-border">
-                    <div className="w-12 h-12 bg-secondary rounded-xl flex items-center justify-center text-foreground">
+                <div className="p-6 sm:p-8 space-y-6">
+                  {/* Receipt Number */}
+                  <div className="text-center pb-4 border-b border-border">
+                    <div className="flex items-center justify-center gap-2 text-muted-foreground mb-1 text-sm">
+                      <Receipt className="w-4 h-4" /> Receipt Number
+                    </div>
+                    <p className="font-mono text-lg font-bold">{result.sale?.receiptNo}</p>
+                  </div>
+
+                  {/* Merchant Info */}
+                  <div className="flex items-start gap-4 pb-4 border-b border-border">
+                    <div className="w-12 h-12 bg-secondary rounded-xl flex items-center justify-center text-foreground shrink-0">
                       <Building2 className="w-6 h-6" />
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Merchant</p>
                       <h3 className="text-lg font-bold">{result.merchant?.businessName}</h3>
                       <p className="text-sm font-mono text-muted-foreground">TIN: {result.merchant?.tin}</p>
+                      {result.merchant?.address && (
+                        <p className="text-sm text-muted-foreground mt-1">{result.merchant.address}</p>
+                      )}
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-6">
+                  {/* Date and Payment Method */}
+                  <div className="grid grid-cols-2 gap-4 pb-4 border-b border-border">
                     <div>
                       <div className="flex items-center gap-2 text-muted-foreground mb-1 text-sm">
                         <Calendar className="w-4 h-4" /> Date
@@ -69,24 +88,69 @@ export default function VerifyPage() {
                       <p className="font-medium">
                         {new Date(result.sale?.createdAt).toLocaleDateString()}
                       </p>
+                      <p className="text-sm text-muted-foreground">
+                        {new Date(result.sale?.createdAt).toLocaleTimeString()}
+                      </p>
                     </div>
                     <div>
                       <div className="flex items-center gap-2 text-muted-foreground mb-1 text-sm">
-                        <FileText className="w-4 h-4" /> Amount
+                        <FileText className="w-4 h-4" /> Payment
                       </div>
-                      <p className="font-medium text-lg">ETB {Number(result.sale?.total).toLocaleString()}</p>
+                      <p className="font-medium capitalize">{result.sale?.paymentMethod}</p>
+                      <p className="text-sm text-muted-foreground capitalize">{result.sale?.status}</p>
                     </div>
                   </div>
 
-                  <div className="bg-secondary/30 rounded-xl p-4 flex justify-between items-center text-sm">
-                    <span className="text-muted-foreground">VAT Amount (15%)</span>
-                    <span className="font-bold">ETB {Number(result.sale?.vatTotal).toLocaleString()}</span>
+                  {/* Line Items */}
+                  {result.lines && result.lines.length > 0 && (
+                    <div className="pb-4 border-b border-border">
+                      <div className="flex items-center gap-2 text-muted-foreground mb-3 text-sm">
+                        <ShoppingBag className="w-4 h-4" /> Items Purchased
+                      </div>
+                      <div className="space-y-2">
+                        {result.lines.map((line: any, index: number) => (
+                          <div key={index} className="flex justify-between items-center text-sm bg-secondary/20 rounded-lg p-3">
+                            <div className="flex-1">
+                              <p className="font-medium">{line.itemName}</p>
+                              <p className="text-muted-foreground text-xs">
+                                {line.qty} x ETB {Number(line.unitPrice).toLocaleString()}
+                              </p>
+                            </div>
+                            <p className="font-medium">ETB {Number(line.lineTotal).toLocaleString()}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Totals */}
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center text-sm">
+                      <span className="text-muted-foreground">Subtotal</span>
+                      <span className="font-medium">ETB {Number(result.sale?.subtotal).toLocaleString()}</span>
+                    </div>
+                    <div className="bg-secondary/30 rounded-xl p-4 flex justify-between items-center text-sm">
+                      <span className="text-muted-foreground">VAT Amount (15%)</span>
+                      <span className="font-bold">ETB {Number(result.sale?.vatTotal).toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2 border-t border-border">
+                      <span className="font-bold text-lg">Total</span>
+                      <span className="font-bold text-xl text-primary">ETB {Number(result.sale?.total).toLocaleString()}</span>
+                    </div>
                   </div>
+
+                  {/* Customer Phone */}
+                  {result.sale?.customerPhone && (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground pt-2">
+                      <Phone className="w-4 h-4" />
+                      <span>Receipt sent to: {result.sale.customerPhone}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : error ? (
               <div className="p-10 text-center">
-                <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <div className="w-16 h-16 bg-red-100 dark:bg-red-900/30 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
                   <XCircle className="w-8 h-8" />
                 </div>
                 <h3 className="text-xl font-bold mb-2">Invalid Code</h3>

@@ -159,6 +159,7 @@ export const api = {
           valid: z.boolean(),
           sale: z.any().optional(),
           merchant: z.any().optional(),
+          lines: z.any().optional(),
         }),
       },
     }

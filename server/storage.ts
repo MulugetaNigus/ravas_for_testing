@@ -36,6 +36,7 @@ export interface IStorage {
   getSales(merchantId?: number): Promise<Sale[]>;
   getSaleById(id: number): Promise<Sale | undefined>;
   getSaleByReceipt(receiptNo: string): Promise<Sale | undefined>;
+  getSaleLines(saleId: number): Promise<SaleLine[]>;
   
   // Payments
   getPaymentByTxRef(txRef: string): Promise<Payment | undefined>;
@@ -215,6 +216,10 @@ export class DatabaseStorage implements IStorage {
   async getSaleByReceipt(receiptNo: string): Promise<Sale | undefined> {
     const [sale] = await db.select().from(sales).where(eq(sales.receiptNo, receiptNo));
     return sale;
+  }
+
+  async getSaleLines(saleId: number): Promise<SaleLine[]> {
+    return await db.select().from(saleLines).where(eq(saleLines.saleId, saleId));
   }
 
   async logAudit(log: InsertAuditLog): Promise<void> {

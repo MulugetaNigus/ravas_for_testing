@@ -251,11 +251,15 @@ export async function registerRoutes(
       if (input.paymentMethod === "cash" && input.customerPhone) {
         console.log("Sending SMS receipt for cash payment via Twilio...");
         const merchant = await storage.getMerchant(input.merchantId);
+        const baseUrl = process.env.REPLIT_DEV_DOMAIN 
+          ? `https://${process.env.REPLIT_DEV_DOMAIN}` 
+          : "http://localhost:5000";
         twilioSms.sendReceiptNotification(
           input.customerPhone,
           result.sale.receiptNo,
           Number(result.sale.total),
-          merchant?.businessName || "Merchant"
+          merchant?.businessName || "Merchant",
+          baseUrl
         ).catch(err => console.error("SMS notification failed:", err));
       }
 
@@ -295,11 +299,15 @@ export async function registerRoutes(
             
             if (confirmedSale?.customerPhone) {
               const merchant = await storage.getMerchant(confirmedSale.merchantId);
+              const baseUrl = process.env.REPLIT_DEV_DOMAIN 
+                ? `https://${process.env.REPLIT_DEV_DOMAIN}` 
+                : "http://localhost:5000";
               twilioSms.sendReceiptNotification(
                 confirmedSale.customerPhone,
                 confirmedSale.receiptNo,
                 Number(confirmedSale.total),
-                merchant?.businessName || "Merchant"
+                merchant?.businessName || "Merchant",
+                baseUrl
               ).catch(err => console.error("SMS notification failed:", err));
             }
             
@@ -699,7 +707,8 @@ export async function registerRoutes(
     if (!sale) return res.json({ valid: false });
     
     const merchant = await storage.getMerchant(sale.merchantId);
-    res.json({ valid: true, sale, merchant });
+    const lines = await storage.getSaleLines(sale.id);
+    res.json({ valid: true, sale, merchant, lines });
   });
 
   // Seed Data (if empty)

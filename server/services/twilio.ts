@@ -54,9 +54,11 @@ export async function sendReceiptNotification(
   phone: string,
   receiptNo: string,
   total: number,
-  merchantName: string
+  merchantName: string,
+  baseUrl?: string
 ): Promise<void> {
-  const message = `RAVAS E-Receipt\nReceipt: ${receiptNo}\nTotal: ETB ${total.toLocaleString()}\nFrom: ${merchantName}\nVerify: ravas.com.et/verify/${receiptNo}`;
+  const verifyUrl = baseUrl ? `${baseUrl}/public/receipt/${receiptNo}` : `https://ravas.com.et/public/receipt/${receiptNo}`;
+  const message = `RAVAS E-Receipt\nReceipt: ${receiptNo}\nTotal: ETB ${total.toLocaleString()}\nFrom: ${merchantName}\nView Receipt: ${verifyUrl}`;
   
   try {
     await sendSMS(phone, message);

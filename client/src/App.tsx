@@ -57,6 +57,7 @@ function Router() {
       <Route path="/register" component={RegisterPage} />
       <Route path="/verify" component={VerifyPage} />
       <Route path="/verify/:code" component={VerifyPage} />
+      <Route path="/public/receipt/:code" component={VerifyPage} />
 
       {/* Merchant Routes */}
       <Route path="/merchant/dashboard">
