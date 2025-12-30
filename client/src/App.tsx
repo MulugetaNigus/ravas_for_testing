@@ -25,6 +25,7 @@ import GovReportsPage from "@/pages/gov/Reports";
 // Public Pages
 import VerifyPage from "@/pages/public/Verify";
 import RegisterPage from "@/pages/public/Register";
+import PaymentSuccessPage from "@/pages/public/PaymentSuccess";
 
 // Platform Owner Pages
 import PlatformDashboard from "@/pages/platform/Dashboard";
@@ -68,6 +69,7 @@ function Router() {
       <Route path="/verify" component={VerifyPage} />
       <Route path="/verify/:code" component={VerifyPage} />
       <Route path="/public/receipt/:code" component={VerifyPage} />
+      <Route path="/payment-success" component={PaymentSuccessPage} />
 
       {/* Merchant Routes */}
       <Route path="/merchant/dashboard">

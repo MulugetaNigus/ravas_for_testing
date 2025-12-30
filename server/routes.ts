@@ -421,7 +421,7 @@ export async function registerRoutes(
           email: ownerEmail,
           txRef: txRef,
           callbackUrl: `${protocol}://${host}/api/subscription/callback`,
-          returnUrl: `${protocol}://${host}/?subscription=pending`,
+          returnUrl: `${protocol}://${host}/payment-success`,
           firstName: ownerFirstName || businessName,
           lastName: ownerLastName || "",
         });
