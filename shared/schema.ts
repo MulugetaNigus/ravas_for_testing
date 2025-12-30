@@ -20,7 +20,12 @@ export const merchants = pgTable("merchants", {
   city: text("city"),
   vatRegistered: boolean("vat_registered").default(true),
   vatRate: numeric("vat_rate").default("0.15"), // 15%
-  status: text("status").default("active"), // active, suspended
+  status: text("status").default("pending"), // pending, active, suspended, rejected
+  subscriptionTier: text("subscription_tier").default("small"), // small, medium, large
+  subscriptionAmount: numeric("subscription_amount").default("100"), // Annual fee in Birr
+  subscriptionPaid: boolean("subscription_paid").default(false),
+  subscriptionTxRef: text("subscription_tx_ref"),
+  rejectionReason: text("rejection_reason"),
   approvedAt: timestamp("approved_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });

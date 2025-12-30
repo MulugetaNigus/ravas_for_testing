@@ -266,6 +266,205 @@ export async function registerRoutes(
     res.json(sales);
   });
 
+  // === Merchant Self-Registration ===
+  app.post("/api/merchant/register", async (req, res) => {
+    try {
+      const { 
+        businessName, tin, phone, email, address, city, region,
+        subscriptionTier, ownerFirstName, ownerLastName, ownerEmail, ownerPassword 
+      } = req.body;
+
+      if (!businessName || !tin || !phone || !ownerEmail || !ownerPassword) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+
+      // Check if TIN already exists
+      const existingMerchants = await storage.getMerchants();
+      if (existingMerchants.some(m => m.tin === tin)) {
+        return res.status(400).json({ message: "TIN already registered" });
+      }
+
+      // Get subscription amount based on tier
+      const tierAmounts: Record<string, number> = { small: 100, medium: 500, large: 1000 };
+      const subscriptionAmount = tierAmounts[subscriptionTier] || 100;
+
+      // Create merchant with pending status
+      const merchant = await storage.createMerchant({
+        businessName,
+        tin,
+        phone,
+        email: email || ownerEmail,
+        address,
+        city,
+        region,
+        status: "pending",
+        subscriptionTier,
+        subscriptionAmount: String(subscriptionAmount),
+        subscriptionPaid: false,
+      });
+
+      // Create owner user account with merchantId
+      const { createUser, getUserByEmail } = await import("./auth");
+      
+      const existingUser = await getUserByEmail(ownerEmail.toLowerCase());
+      if (existingUser) {
+        return res.status(400).json({ message: "Email already registered" });
+      }
+
+      await createUser({
+        email: ownerEmail.toLowerCase(),
+        password: ownerPassword,
+        firstName: ownerFirstName || "",
+        lastName: ownerLastName || "",
+        phone: phone,
+        merchantId: merchant.id,
+        role: "merchant_owner",
+      });
+
+      // Initialize Chapa payment for subscription
+      const protocol = req.protocol;
+      const host = req.get("host");
+      const txRef = `SUB-${merchant.id}-${Date.now()}`;
+      
+      const chapaResponse = await chapa.initializePayment({
+        amount: subscriptionAmount,
+        email: ownerEmail,
+        tx_ref: txRef,
+        callback_url: `${protocol}://${host}/api/subscription/callback`,
+        return_url: `${protocol}://${host}/?subscription=pending`,
+        first_name: ownerFirstName || businessName,
+        last_name: ownerLastName || "",
+      });
+
+      // Save transaction reference
+      await storage.updateMerchant(merchant.id, {
+        subscriptionTxRef: txRef,
+      });
+
+      if (chapaResponse.status === "success") {
+        res.status(201).json({ 
+          merchantId: merchant.id, 
+          paymentUrl: chapaResponse.data.checkout_url 
+        });
+      } else {
+        res.status(201).json({ 
+          merchantId: merchant.id, 
+          message: "Registration submitted. Payment pending." 
+        });
+      }
+    } catch (err) {
+      console.error("Merchant registration error:", err);
+      res.status(500).json({ message: "Registration failed" });
+    }
+  });
+
+  // Subscription payment callback
+  app.post("/api/subscription/callback", async (req, res) => {
+    try {
+      const { tx_ref, status } = req.body;
+      console.log("Subscription callback:", { tx_ref, status });
+
+      if (status === "success" && tx_ref?.startsWith("SUB-")) {
+        const verification = await chapa.verifyPayment(tx_ref);
+        
+        if (verification.status === "success" && verification.data.status === "success") {
+          const merchantId = parseInt(tx_ref.split("-")[1]);
+          await storage.updateMerchant(merchantId, {
+            subscriptionPaid: true,
+          });
+          console.log(`Subscription payment confirmed for merchant ${merchantId}`);
+        }
+      }
+      
+      res.json({ received: true });
+    } catch (err) {
+      console.error("Subscription callback error:", err);
+      res.status(500).json({ error: "Callback failed" });
+    }
+  });
+
+  // === Government Merchant Approval ===
+  app.post("/api/merchants/:id/approve", async (req, res) => {
+    try {
+      const userRole = (req.session as any)?.userRole;
+      if (userRole !== "gov_admin") {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const merchantId = Number(req.params.id);
+      const merchant = await storage.getMerchant(merchantId);
+      
+      if (!merchant) {
+        return res.status(404).json({ message: "Merchant not found" });
+      }
+
+      const updated = await storage.updateMerchant(merchantId, {
+        status: "active",
+        approvedAt: new Date(),
+      } as any);
+
+      // Send approval SMS
+      if (merchant.phone) {
+        const protocol = req.protocol;
+        const host = req.get("host");
+        const loginUrl = `${protocol}://${host}`;
+        
+        twilioSms.sendSMS(
+          merchant.phone,
+          `Congratulations! Your RAVAS merchant account "${merchant.businessName}" has been approved. You can now login at ${loginUrl} and start using the VAT e-receipt system.`
+        ).then(() => {
+          console.log(`Approval SMS sent to ${merchant.businessName}`);
+        }).catch((err) => {
+          console.error("Failed to send approval SMS:", err);
+        });
+      }
+
+      res.json(updated);
+    } catch (err) {
+      console.error("Approval error:", err);
+      res.status(500).json({ message: "Approval failed" });
+    }
+  });
+
+  app.post("/api/merchants/:id/reject", async (req, res) => {
+    try {
+      const userRole = (req.session as any)?.userRole;
+      if (userRole !== "gov_admin") {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const merchantId = Number(req.params.id);
+      const { reason } = req.body;
+      
+      const merchant = await storage.getMerchant(merchantId);
+      if (!merchant) {
+        return res.status(404).json({ message: "Merchant not found" });
+      }
+
+      const updated = await storage.updateMerchant(merchantId, {
+        status: "rejected",
+        rejectionReason: reason || "Application not approved",
+      });
+
+      // Send rejection SMS
+      if (merchant.phone) {
+        twilioSms.sendSMS(
+          merchant.phone,
+          `Your RAVAS merchant registration for "${merchant.businessName}" was not approved. Reason: ${reason || "Application not approved"}. Please contact support for more information.`
+        ).then(() => {
+          console.log(`Rejection SMS sent to ${merchant.businessName}`);
+        }).catch((err) => {
+          console.error("Failed to send rejection SMS:", err);
+        });
+      }
+
+      res.json(updated);
+    } catch (err) {
+      console.error("Rejection error:", err);
+      res.status(500).json({ message: "Rejection failed" });
+    }
+  });
+
   // === Government Dashboard Stats ===
   app.get("/api/gov/stats", async (req, res) => {
     try {

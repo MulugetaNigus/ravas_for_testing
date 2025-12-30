@@ -21,6 +21,7 @@ import GovUsersPage from "@/pages/gov/Users";
 
 // Public Pages
 import VerifyPage from "@/pages/public/Verify";
+import RegisterPage from "@/pages/public/Register";
 import { useAuth } from "@/hooks/use-auth";
 
 function ProtectedRoute({ component: Component, role }: { component: any, role?: "gov" | "merchant" }) {
@@ -51,6 +52,7 @@ function Router() {
     <Switch>
       {/* Public Routes */}
       <Route path="/" component={AuthPage} />
+      <Route path="/register" component={RegisterPage} />
       <Route path="/verify" component={VerifyPage} />
       <Route path="/verify/:code" component={VerifyPage} />
 
