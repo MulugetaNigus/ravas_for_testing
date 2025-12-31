@@ -31,6 +31,7 @@ export function Sidebar({ role }: SidebarProps) {
     { href: "/gov/users", labelKey: "users", icon: Users },
     { href: "/gov/reports", labelKey: "reports", icon: TrendingUp },
     { href: "/gov/audit", labelKey: "audit", icon: ShieldCheck },
+    { href: "/gov/settings", labelKey: "settings", icon: Settings },
   ];
 
   const merchantLinks = [

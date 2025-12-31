@@ -751,6 +751,127 @@ export async function registerRoutes(
     }
   });
 
+  // === Government Settings - Credentials Management ===
+  app.get("/api/gov/settings/credentials", isAuthenticated, async (req, res) => {
+    try {
+      const userRole = (req.session as any)?.userRole;
+      if (userRole !== "gov_admin") {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const settings = await storage.getSystemSettings();
+      const settingsMap = new Map(settings.map(s => [s.key, s.value]));
+
+      res.json({
+        chapa: {
+          secretKey: settingsMap.has("CHAPA_SECRET_KEY") || !!process.env.CHAPA_SECRET_KEY,
+          publicKey: settingsMap.has("CHAPA_PUBLIC_KEY") || !!process.env.CHAPA_PUBLIC_KEY,
+          webhookSecret: settingsMap.has("CHAPA_WEBHOOK_SECRET") || !!process.env.CHAPA_WEBHOOK_SECRET,
+          encryptionKey: settingsMap.has("CHAPA_ENCRYPTION_KEY") || !!process.env.CHAPA_ENCRYPTION_KEY,
+        },
+        twilio: {
+          accountSid: settingsMap.has("TWILIO_ACCOUNT_SID") || !!process.env.TWILIO_ACCOUNT_SID,
+          authToken: settingsMap.has("TWILIO_AUTH_TOKEN") || !!process.env.TWILIO_AUTH_TOKEN,
+          phoneNumber: settingsMap.has("TWILIO_PHONE_NUMBER") || !!process.env.TWILIO_PHONE_NUMBER,
+        },
+        geezsms: {
+          apiKey: settingsMap.has("GEEZSMS_API_KEY") || !!process.env.GEEZSMS_API_KEY,
+          senderId: settingsMap.has("GEEZSMS_SENDER_ID") || !!process.env.GEEZSMS_SENDER_ID,
+        },
+      });
+    } catch (err) {
+      console.error("Credentials status error:", err);
+      res.status(500).json({ message: "Failed to fetch credentials status" });
+    }
+  });
+
+  app.post("/api/gov/settings/chapa", isAuthenticated, async (req, res) => {
+    try {
+      const userRole = (req.session as any)?.userRole;
+      const userId = (req.session as any)?.userId;
+      if (userRole !== "gov_admin") {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const { secretKey, publicKey, webhookSecret, encryptionKey } = req.body;
+
+      if (secretKey) await storage.setSystemSetting("CHAPA_SECRET_KEY", secretKey, "chapa", userId);
+      if (publicKey) await storage.setSystemSetting("CHAPA_PUBLIC_KEY", publicKey, "chapa", userId);
+      if (webhookSecret) await storage.setSystemSetting("CHAPA_WEBHOOK_SECRET", webhookSecret, "chapa", userId);
+      if (encryptionKey) await storage.setSystemSetting("CHAPA_ENCRYPTION_KEY", encryptionKey, "chapa", userId);
+
+      await storage.logAudit({
+        actorId: userId,
+        action: "update_chapa_credentials",
+        category: "settings",
+        entityType: "system_settings",
+        details: { updated: Object.keys(req.body).filter(k => req.body[k]) },
+      });
+
+      res.json({ success: true });
+    } catch (err) {
+      console.error("Chapa settings error:", err);
+      res.status(500).json({ message: "Failed to update Chapa settings" });
+    }
+  });
+
+  app.post("/api/gov/settings/twilio", isAuthenticated, async (req, res) => {
+    try {
+      const userRole = (req.session as any)?.userRole;
+      const userId = (req.session as any)?.userId;
+      if (userRole !== "gov_admin") {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const { accountSid, authToken, phoneNumber } = req.body;
+
+      if (accountSid) await storage.setSystemSetting("TWILIO_ACCOUNT_SID", accountSid, "twilio", userId);
+      if (authToken) await storage.setSystemSetting("TWILIO_AUTH_TOKEN", authToken, "twilio", userId);
+      if (phoneNumber) await storage.setSystemSetting("TWILIO_PHONE_NUMBER", phoneNumber, "twilio", userId);
+
+      await storage.logAudit({
+        actorId: userId,
+        action: "update_twilio_credentials",
+        category: "settings",
+        entityType: "system_settings",
+        details: { updated: Object.keys(req.body).filter(k => req.body[k]) },
+      });
+
+      res.json({ success: true });
+    } catch (err) {
+      console.error("Twilio settings error:", err);
+      res.status(500).json({ message: "Failed to update Twilio settings" });
+    }
+  });
+
+  app.post("/api/gov/settings/geezsms", isAuthenticated, async (req, res) => {
+    try {
+      const userRole = (req.session as any)?.userRole;
+      const userId = (req.session as any)?.userId;
+      if (userRole !== "gov_admin") {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const { apiKey, senderId } = req.body;
+
+      if (apiKey) await storage.setSystemSetting("GEEZSMS_API_KEY", apiKey, "geezsms", userId);
+      if (senderId) await storage.setSystemSetting("GEEZSMS_SENDER_ID", senderId, "geezsms", userId);
+
+      await storage.logAudit({
+        actorId: userId,
+        action: "update_geezsms_credentials",
+        category: "settings",
+        entityType: "system_settings",
+        details: { updated: Object.keys(req.body).filter(k => req.body[k]) },
+      });
+
+      res.json({ success: true });
+    } catch (err) {
+      console.error("GeezSMS settings error:", err);
+      res.status(500).json({ message: "Failed to update GeezSMS settings" });
+    }
+  });
+
   // === Platform Owner Admin ===
   app.get("/api/platform/stats", isAuthenticated, async (req, res) => {
     try {

@@ -1,6 +1,6 @@
 import { db } from "./db";
 import {
-  users, merchants, items, sales, saleLines, payments, receiptDocuments, auditLogs, categories, subscriptionPayments,
+  users, merchants, items, sales, saleLines, payments, receiptDocuments, auditLogs, categories, subscriptionPayments, systemSettings,
   type Merchant, type InsertMerchant,
   type Category, type InsertCategory,
   type Item, type InsertItem,
@@ -88,6 +88,10 @@ export interface IStorage {
   // Subscription Payments
   createSubscriptionPayment(payment: InsertSubscriptionPayment): Promise<SubscriptionPayment>;
   getSubscriptionPayments(merchantId?: number): Promise<SubscriptionPayment[]>;
+
+  // System Settings
+  getSystemSettings(category?: string): Promise<{ key: string; value: string; category: string }[]>;
+  setSystemSetting(key: string, value: string, category: string, updatedBy?: string): Promise<void>;
 
   // Government Reports - VAT Lookup
   getMerchantVatSummary(query: { tin: string; startDate?: Date; endDate?: Date }): Promise<{
@@ -557,6 +561,33 @@ export class DatabaseStorage implements IStorage {
       balanceType,
       salesCount: merchantSales.length,
     };
+  }
+
+  async getSystemSettings(category?: string): Promise<{ key: string; value: string; category: string }[]> {
+    if (category) {
+      return await db.select({
+        key: systemSettings.key,
+        value: systemSettings.value,
+        category: systemSettings.category
+      }).from(systemSettings).where(eq(systemSettings.category, category));
+    }
+    return await db.select({
+      key: systemSettings.key,
+      value: systemSettings.value,
+      category: systemSettings.category
+    }).from(systemSettings);
+  }
+
+  async setSystemSetting(key: string, value: string, category: string, updatedBy?: string): Promise<void> {
+    const existing = await db.select().from(systemSettings).where(eq(systemSettings.key, key));
+    
+    if (existing.length > 0) {
+      await db.update(systemSettings)
+        .set({ value, category, updatedAt: new Date(), updatedBy })
+        .where(eq(systemSettings.key, key));
+    } else {
+      await db.insert(systemSettings).values({ key, value, category, updatedBy });
+    }
   }
 }
 

@@ -21,6 +21,7 @@ import GovMerchantsPage from "@/pages/gov/Merchants";
 import GovUsersPage from "@/pages/gov/Users";
 import GovAuditLogs from "@/pages/gov/AuditLogs";
 import GovReportsPage from "@/pages/gov/Reports";
+import GovSettingsPage from "@/pages/gov/Settings";
 
 // Public Pages
 import VerifyPage from "@/pages/public/Verify";
@@ -106,6 +107,9 @@ function Router() {
       </Route>
       <Route path="/gov/audit">
         <ProtectedRoute component={GovAuditLogs} role="gov" />
+      </Route>
+      <Route path="/gov/settings">
+        <ProtectedRoute component={GovSettingsPage} role="gov" />
       </Route>
 
       {/* Platform Owner Routes */}
