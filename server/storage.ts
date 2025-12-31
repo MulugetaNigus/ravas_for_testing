@@ -90,7 +90,7 @@ export interface IStorage {
   getSubscriptionPayments(merchantId?: number): Promise<SubscriptionPayment[]>;
 
   // Government Reports - VAT Lookup
-  getMerchantVatSummary(query: { phone?: string; tin?: string; startDate?: Date; endDate?: Date }): Promise<{
+  getMerchantVatSummary(query: { tin: string; startDate?: Date; endDate?: Date }): Promise<{
     merchant: Merchant | null;
     totalVatCollected: number;
     totalPurchases: number;
@@ -497,7 +497,7 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(subscriptionPayments).orderBy(desc(subscriptionPayments.createdAt));
   }
 
-  async getMerchantVatSummary(query: { phone?: string; tin?: string; startDate?: Date; endDate?: Date }): Promise<{
+  async getMerchantVatSummary(query: { tin: string; startDate?: Date; endDate?: Date }): Promise<{
     merchant: Merchant | null;
     totalVatCollected: number;
     totalPurchases: number;
@@ -506,14 +506,8 @@ export class DatabaseStorage implements IStorage {
     balanceType: "surplus" | "deficit" | "neutral";
     salesCount: number;
   } | null> {
-    // Find merchant by phone or TIN
-    let merchant: Merchant | undefined;
-    
-    if (query.tin) {
-      [merchant] = await db.select().from(merchants).where(eq(merchants.tin, query.tin));
-    } else if (query.phone) {
-      [merchant] = await db.select().from(merchants).where(eq(merchants.phone, query.phone));
-    }
+    // Find merchant by TIN
+    const [merchant] = await db.select().from(merchants).where(eq(merchants.tin, query.tin));
     
     if (!merchant) {
       return null;

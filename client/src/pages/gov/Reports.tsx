@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Search, Calendar, Building2, Phone, FileText, TrendingUp, TrendingDown, Minus, Loader2, AlertCircle } from "lucide-react";
+import { Search, Calendar, Building2, FileText, TrendingUp, TrendingDown, Minus, Loader2, AlertCircle } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useQuery } from "@tanstack/react-query";
 
@@ -34,12 +34,10 @@ type VatSummary = {
 
 export default function GovReportsPage() {
   const { t } = useLanguage();
-  const [searchType, setSearchType] = useState<"phone" | "tin">("phone");
-  const [searchValue, setSearchValue] = useState("");
+  const [tinValue, setTinValue] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [searchParams, setSearchParams] = useState<{
-    phone?: string;
     tin?: string;
     startDate?: string;
     endDate?: string;
@@ -48,7 +46,6 @@ export default function GovReportsPage() {
   const buildQueryUrl = () => {
     if (!searchParams) return "/api/gov/vat-lookup";
     const params = new URLSearchParams();
-    if (searchParams.phone) params.set("phone", searchParams.phone);
     if (searchParams.tin) params.set("tin", searchParams.tin);
     if (searchParams.startDate) params.set("startDate", searchParams.startDate);
     if (searchParams.endDate) params.set("endDate", searchParams.endDate);
@@ -61,15 +58,11 @@ export default function GovReportsPage() {
   });
 
   const handleSearch = () => {
-    if (!searchValue.trim()) return;
+    if (!tinValue.trim()) return;
     
-    const params: { phone?: string; tin?: string; startDate?: string; endDate?: string } = {};
-    
-    if (searchType === "phone") {
-      params.phone = searchValue.trim();
-    } else {
-      params.tin = searchValue.trim();
-    }
+    const params: { tin?: string; startDate?: string; endDate?: string } = {
+      tin: tinValue.trim()
+    };
     
     if (startDate) params.startDate = startDate;
     if (endDate) params.endDate = endDate;
@@ -131,43 +124,20 @@ export default function GovReportsPage() {
                 Merchant Lookup
               </CardTitle>
               <CardDescription>
-                Search by phone number or TIN to view VAT collection details
+                Search by TIN to view VAT collection details
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant={searchType === "phone" ? "default" : "outline"}
-                  onClick={() => setSearchType("phone")}
-                  size="sm"
-                  data-testid="button-search-phone"
-                >
-                  <Phone className="w-4 h-4 mr-2" />
-                  Phone Number
-                </Button>
-                <Button
-                  variant={searchType === "tin" ? "default" : "outline"}
-                  onClick={() => setSearchType("tin")}
-                  size="sm"
-                  data-testid="button-search-tin"
-                >
-                  <FileText className="w-4 h-4 mr-2" />
-                  TIN Number
-                </Button>
-              </div>
-
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="sm:col-span-2">
-                  <Label htmlFor="search-value">
-                    {searchType === "phone" ? "Phone Number" : "TIN Number"}
-                  </Label>
+                  <Label htmlFor="tin-value">TIN Number</Label>
                   <Input
-                    id="search-value"
-                    placeholder={searchType === "phone" ? "e.g., +251911234567" : "e.g., 1234567890"}
-                    value={searchValue}
-                    onChange={(e) => setSearchValue(e.target.value)}
+                    id="tin-value"
+                    placeholder="e.g., 1234567890"
+                    value={tinValue}
+                    onChange={(e) => setTinValue(e.target.value)}
                     onKeyDown={handleKeyDown}
-                    data-testid="input-search-value"
+                    data-testid="input-tin-value"
                   />
                 </div>
                 <div>
@@ -194,7 +164,7 @@ export default function GovReportsPage() {
 
               <Button 
                 onClick={handleSearch} 
-                disabled={!searchValue.trim() || isFetching}
+                disabled={!tinValue.trim() || isFetching}
                 className="w-full sm:w-auto"
                 data-testid="button-search"
               >
@@ -213,7 +183,7 @@ export default function GovReportsPage() {
               <CardContent className="pt-6">
                 <div className="flex items-center gap-3 text-destructive">
                   <AlertCircle className="w-5 h-5" />
-                  <p>No merchant found with the provided {searchType === "phone" ? "phone number" : "TIN"}. Please check and try again.</p>
+                  <p>No merchant found with the provided TIN. Please check and try again.</p>
                 </div>
               </CardContent>
             </Card>

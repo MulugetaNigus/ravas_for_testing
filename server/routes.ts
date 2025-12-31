@@ -703,12 +703,9 @@ export async function registerRoutes(
 
   // === Government Reports - VAT Lookup ===
   const vatLookupSchema = z.object({
-    phone: z.string().optional(),
-    tin: z.string().optional(),
+    tin: z.string().min(1, "TIN is required"),
     startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)").optional(),
     endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)").optional(),
-  }).refine(data => data.phone || data.tin, {
-    message: "Please provide either phone number or TIN",
   });
 
   app.get("/api/gov/vat-lookup", isAuthenticated, async (req, res) => {
@@ -723,11 +720,10 @@ export async function registerRoutes(
         return res.status(400).json({ message: parseResult.error.errors[0].message });
       }
 
-      const { phone, tin, startDate, endDate } = parseResult.data;
-      const query: { phone?: string; tin?: string; startDate?: Date; endDate?: Date } = {};
-      
-      if (phone) query.phone = phone.trim();
-      if (tin) query.tin = tin.trim();
+      const { tin, startDate, endDate } = parseResult.data;
+      const query: { tin: string; startDate?: Date; endDate?: Date } = {
+        tin: tin.trim()
+      };
       
       if (startDate) {
         const start = new Date(startDate + "T00:00:00.000Z");
